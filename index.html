@@ -1,0 +1,1352 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Inventário de Pendência</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js"></script>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #eef0f2;
+        --surface: #ffffff;
+        --surface-2: #f4f5f6;
+        --ink: #1b1e21;
+        --ink-2: #565d64;
+        --line: #d5d9dc;
+        --accent: #b45309;
+        --accent-ink: #ffffff;
+        --accent-soft: #fdf0dd;
+        --ok: #157347;
+        --ok-soft: #e2f2e8;
+        --bad: #b3261e;
+        --bad-soft: #fbe7e5;
+        --warn: #8a6d00;
+        --warn-soft: #fdf3d0;
+        --info: #175cd3;
+        --info-soft: #e3ecfd;
+        --code-bg: #eceff1;
+        --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161a;
+          --surface: #1e2126;
+          --surface-2: #262a30;
+          --ink: #eceef0;
+          --ink-2: #a4abb3;
+          --line: #353b42;
+          --accent: #e8930c;
+          --accent-ink: #1b1405;
+          --accent-soft: #3a2c10;
+          --ok: #4cc38a;
+          --ok-soft: #173325;
+          --bad: #ff8a80;
+          --bad-soft: #3d1d1a;
+          --warn: #f5d76e;
+          --warn-soft: #38300f;
+          --info: #84adff;
+          --info-soft: #1c2c52;
+          --code-bg: #2b3038;
+          --shadow: 0 1px 2px rgba(0,0,0,.4);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        line-height: 1.45;
+      }
+      main { max-width: 1060px; margin: 0 auto; padding: 20px 16px 48px; }
+      h1 { font-size: 1.55rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -.01em; }
+      .lede { color: var(--ink-2); margin: 0 0 20px; max-width: 62ch; }
+      h2 { font-size: 1.08rem; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+      h2 .num {
+        background: var(--ink); color: var(--bg);
+        width: 26px; height: 26px; border-radius: 7px; flex: none;
+        display: inline-flex; align-items: center; justify-content: center;
+        font-size: .85rem; font-weight: 700;
+      }
+      section.card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+        padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow);
+      }
+      .hint { color: var(--ink-2); font-size: .9rem; margin: 4px 0 14px; }
+      button {
+        font: inherit; cursor: pointer; border-radius: 9px; border: 1px solid var(--line);
+        background: var(--surface-2); color: var(--ink); padding: 8px 14px; font-weight: 600;
+      }
+      button:active { transform: translateY(1px); }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+      @media (prefers-color-scheme: dark) { button.danger { color: #1b0f0e; } }
+      button.ghost { background: transparent; }
+      button.small { padding: 4px 10px; font-size: .85rem; min-height: 2rem; }
+      button:disabled { opacity: .45; cursor: not-allowed; }
+      input[type="text"], input[type="search"], select, textarea {
+        font: inherit; color: var(--ink); background: var(--surface);
+        border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; width: 100%;
+      }
+      textarea { min-height: 76px; resize: vertical; }
+      label.lbl { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 5px; }
+      code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .code-chip {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        background: var(--code-bg); border-radius: 6px; padding: 1px 7px; font-size: .92em;
+        word-break: break-all;
+      }
+      /* ---------- import ---------- */
+      .drop {
+        border: 2px dashed var(--line); border-radius: 12px; padding: 22px 16px;
+        text-align: center; background: var(--surface-2);
+      }
+      .drop.drag { border-color: var(--accent); background: var(--accent-soft); }
+      .drop p { margin: 0 0 12px; color: var(--ink-2); }
+      .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+      .row > * { flex: none; }
+      .grow { flex: 1 1 180px !important; }
+      .mapgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 14px 0; }
+      .fileinfo { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+      .badge {
+        display: inline-flex; align-items: center; gap: 5px; border-radius: 999px;
+        padding: 2px 10px; font-size: .78rem; font-weight: 700; white-space: nowrap;
+      }
+      .badge.ok { background: var(--ok-soft); color: var(--ok); }
+      .badge.bad { background: var(--bad-soft); color: var(--bad); }
+      .badge.warn { background: var(--warn-soft); color: var(--warn); }
+      .badge.info { background: var(--info-soft); color: var(--info); }
+      .badge.neutral { background: var(--code-bg); color: var(--ink-2); }
+      /* ---------- scan ---------- */
+      .scanrow { display: flex; gap: 10px; flex-wrap: wrap; }
+      .scanrow input { flex: 1 1 220px; font-size: 1.05rem; }
+      .feedback { border-radius: 12px; padding: 14px 16px; margin-top: 14px; display: none; }
+      .feedback.show { display: block; }
+      .feedback.ok { background: var(--ok-soft); border: 1px solid var(--ok); }
+      .feedback.bad { background: var(--bad-soft); border: 1px solid var(--bad); }
+      .feedback.warn { background: var(--warn-soft); border: 1px solid var(--warn); }
+      .feedback .big { font-weight: 700; font-size: 1.05rem; }
+      .feedback p { margin: 4px 0 0; }
+      /* ---------- stats ---------- */
+      .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+      .stat { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+      .stat .v { font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+      .stat .k { font-size: .8rem; color: var(--ink-2); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+      .stat.ok .v { color: var(--ok); } .stat.bad .v { color: var(--bad); }
+      .stat.warn .v { color: var(--warn); } .stat.info .v { color: var(--info); }
+      .progress { height: 12px; background: var(--code-bg); border-radius: 999px; overflow: hidden; margin-top: 14px; }
+      .progress > div { height: 100%; background: var(--ok); width: 0%; transition: width .3s ease; }
+      @media (prefers-reduced-motion: reduce) { .progress > div { transition: none; } }
+      /* ---------- items ---------- */
+      .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+      .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      .item {
+        border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;
+        background: var(--surface);
+      }
+      .item.found { border-left: 5px solid var(--ok); }
+      .item.missing { border-left: 5px solid var(--bad); }
+      .item.partial { border-left: 5px solid var(--warn); }
+      .item-top { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+      .item-desc { color: var(--ink-2); font-size: .9rem; margin-top: 2px; }
+      .item-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+      .count { font-weight: 700; }
+      .volchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+      .thumb { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+      .avaria-box { background: var(--bad-soft); border-radius: 9px; padding: 8px 12px; margin-top: 10px; font-size: .9rem; }
+      .avaria-box.solved { background: var(--ok-soft); }
+      .sol-alarm {
+        background: var(--bad-soft); border: 1px solid var(--bad); color: var(--bad);
+        border-radius: 10px; padding: 10px 14px; font-weight: 700; margin-bottom: 14px;
+      }
+      .sol-banner {
+        background: var(--bad-soft); border: 1px solid var(--bad); color: var(--bad);
+        border-radius: 12px; padding: 12px 16px; font-weight: 700; margin-top: 14px;
+        animation: solpulse 1.6s ease-in-out infinite;
+      }
+      @keyframes solpulse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 4px var(--bad-soft); } }
+      @media (prefers-reduced-motion: reduce) { .sol-banner { animation: none; } }
+      .empty { color: var(--ink-2); text-align: center; padding: 22px 10px; }
+      ul.plain { margin: 6px 0 0; padding-left: 20px; }
+      /* ---------- modal / camera ---------- */
+      .overlay {
+        position: fixed; inset: 0; background: rgba(8, 10, 12, .82); z-index: 50;
+        display: none; align-items: center; justify-content: center; padding: 18px 12px;
+      }
+      .overlay.show { display: flex; }
+      .sheet {
+        background: var(--surface); color: var(--ink); border-radius: 16px; width: 100%;
+        max-width: 560px; padding: 20px; max-height: calc(100dvh - 36px); overflow-y: auto;
+      }
+      .sheet-actions {
+        position: sticky; bottom: -20px; margin: 16px -20px -20px;
+        padding: 12px 20px; background: var(--surface); border-top: 1px solid var(--line);
+        display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end;
+      }
+      .sheet h3 { margin: 0 0 6px; font-size: 1.15rem; }
+      .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+      .chips button[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: #fff; }
+      @media (prefers-color-scheme: dark) { .chips button[aria-pressed="true"] { color: #1b0f0e; } }
+      #camVideo { width: 100%; border-radius: 12px; background: #000; aspect-ratio: 4 / 3; object-fit: cover; }
+      .cam-status { text-align: center; font-weight: 600; margin: 10px 0 2px; min-height: 1.4em; }
+      .photo-prev { max-width: 100%; border-radius: 10px; margin-top: 10px; display: none; }
+      .hidden { display: none !important; }
+      .foot-note { color: var(--ink-2); font-size: .85rem; margin-top: 10px; }
+      @media (max-width: 560px) {
+        section.card { padding: 14px; }
+        h1 { font-size: 1.35rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Inventário de Pendência</h1>
+      <p class="lede">Importe o relatório de pendências (planilha Excel ou CSV) e ele já ativa tudo sozinho; bipe as etiquetas das caixas no armazém e a ferramenta confronta os dois: o que foi encontrado, o que está faltando e o que apareceu a mais. Avaria é registrada com foto ou descrição, e cada problema pede a minuta da solução — com alarme enquanto estiver pendente. Se a etiqueta trouxer o número do volume (2/5, por exemplo), ele mostra exatamente qual volume falta, não só quantos. Tudo é processado no seu aparelho — nenhum dado sai daqui.</p>
+
+      <!-- 1. IMPORTAR -->
+      <section class="card" id="sec-import">
+        <h2><span class="num">1</span> Relatório de pendências</h2>
+        <p class="hint">É só jogar a planilha aqui: o aplicativo detecta as colunas (código da etiqueta, volumes e descrição) e ativa o confronto na hora, sem configurar nada. Se tiver coluna de volumes/quantidade, ela vira a quantidade esperada de cada item. Se a planilha listar cada volume com o número dele no código (ex.: 699650-2/5), os volumes do mesmo item são agrupados e o aplicativo aponta exatamente qual volume falta.</p>
+        <div class="drop" id="drop">
+          <p>Toque para escolher o arquivo <strong>.xlsx</strong>, <strong>.xls</strong> ou <strong>.csv</strong> — ou arraste o arquivo pra cá no computador.</p>
+          <div class="row" style="justify-content:center">
+            <button class="primary" id="btnPick">Escolher planilha</button>
+            <button id="btnExample">Usar exemplo</button>
+          </div>
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.tsv" class="hidden" />
+        </div>
+        <div id="mapArea" class="hidden">
+          <div class="fileinfo">
+            <strong id="fileName"></strong>
+            <span class="badge neutral" id="fileRows"></span>
+          </div>
+          <div class="mapgrid">
+            <div>
+              <label class="lbl" for="colCode">Coluna do código da etiqueta *</label>
+              <select id="colCode"></select>
+            </div>
+            <div>
+              <label class="lbl" for="colQty">Coluna de quantidade esperada</label>
+              <select id="colQty"></select>
+            </div>
+            <div>
+              <label class="lbl" for="colDesc">Coluna de descrição (destinatário, endereço…)</label>
+              <select id="colDesc"></select>
+            </div>
+          </div>
+          <div class="row">
+            <button class="primary" id="btnLoad">Aplicar colunas e recarregar</button>
+            <span class="hint" style="margin:0">A planilha já ativa tudo sozinha ao ser importada. Ajuste aqui só se a detecção automática escolheu a coluna errada. Se a planilha não tiver cabeçalho, a primeira linha vira o nome das colunas.</span>
+          </div>
+        </div>
+        <div id="loadedInfo" class="hidden">
+          <div class="fileinfo">
+            <span class="badge ok" id="loadedBadge"></span>
+            <button class="small ghost" id="btnAdjust">Ajustar colunas</button>
+            <button class="small ghost" id="btnReimport">Trocar relatório</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. BIPAGEM -->
+      <section class="card" id="sec-scan">
+        <h2><span class="num">2</span> Bipar as caixas</h2>
+        <p class="hint">Use a câmera do celular, fotografe a etiqueta ou digite o código e aperte Enter. Leitor de código de barras USB também funciona: é só deixar o campo abaixo selecionado e bipar. Quando a etiqueta traz o número do volume (2/5), a bipagem identifica aquele volume: ele avisa qual volume foi bipado, qual está faltando e se a mesma etiqueta já foi lida.</p>
+        <div class="scanrow">
+          <input type="text" id="scanInput" placeholder="Código da etiqueta…" autocomplete="off" inputmode="text" />
+          <button class="primary" id="btnScanManual">Bipar</button>
+          <button id="btnCamera">Bipar com a câmera</button>
+          <button id="btnPhotoScan">Bipar por foto</button>
+        </div>
+        <input type="file" id="photoScanInput" accept="image/*" capture="environment" class="hidden" />
+        <p class="hint" style="margin-top:10px"><strong>Bipar por foto</strong> funciona mesmo quando a câmera do Chrome está bloqueada: ele abre o aplicativo de câmera do celular para você fotografar a etiqueta, e o código de barras é lido da foto aqui no aparelho mesmo — sem usar a câmera do navegador e sem enviar a foto para lugar nenhum. Se a etiqueta trouxer o número do volume (2/5), ele identifica o volume do mesmo jeito que na câmera ao vivo.</p>
+        <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+      </section>
+
+      <!-- 3. RESUMO -->
+      <section class="card" id="sec-summary">
+        <h2><span class="num">3</span> Confronto com o relatório</h2>
+        <div class="stats" style="margin-top:12px">
+          <div class="stat"><div class="v" id="stExpected">0</div><div class="k">Esperados</div></div>
+          <div class="stat ok"><div class="v" id="stFound">0</div><div class="k">Bipados</div></div>
+          <div class="stat bad"><div class="v" id="stMissing">0</div><div class="k">Faltando</div></div>
+          <div class="stat info"><div class="v" id="stExtra">0</div><div class="k">Não constam</div></div>
+          <div class="stat warn"><div class="v" id="stDamage">0</div><div class="k">Com avaria</div></div>
+          <div class="stat bad"><div class="v" id="stNoSol">0</div><div class="k">Sem solução</div></div>
+        </div>
+        <div class="sol-banner hidden" id="solBanner" role="alert"></div>
+        <div class="progress" aria-hidden="true"><div id="progBar"></div></div>
+        <p class="hint" id="progText" style="margin-bottom:0">Carregue um relatório para começar.</p>
+      </section>
+
+      <!-- 4. ITENS -->
+      <section class="card" id="sec-items">
+        <h2><span class="num">4</span> Itens do inventário</h2>
+        <div class="filters" style="margin-top:12px" id="filters">
+          <button data-filter="all" aria-pressed="true">Todos</button>
+          <button data-filter="missing" aria-pressed="false">Faltando</button>
+          <button data-filter="found" aria-pressed="false">Bipados</button>
+          <button data-filter="damage" aria-pressed="false">Com avaria</button>
+          <button data-filter="nosol" aria-pressed="false">Sem solução</button>
+          <button data-filter="extra" aria-pressed="false">Não constam</button>
+        </div>
+        <div id="itemList"><p class="empty">Nenhum relatório carregado ainda. Importe a planilha na etapa 1 — os itens aparecem aqui e mudam de cor conforme você bipa.</p></div>
+      </section>
+
+      <!-- 5. RESULTADO -->
+      <section class="card" id="sec-result">
+        <h2><span class="num">5</span> Resultado e exportação</h2>
+        <p class="hint">Baixe o resultado do inventário em CSV (abre no Excel): status de cada item, quantidades, avarias, descrições e a minuta da solução de cada problema.</p>
+        <div class="row">
+          <button class="primary" id="btnCsvAll">Baixar inventário completo (CSV)</button>
+          <button id="btnCsvMissing">Baixar só as faltas (CSV)</button>
+          <button class="ghost" id="btnReset">Recomeçar inventário</button>
+        </div>
+        <div id="missingBox"></div>
+      </section>
+    </main>
+
+    <!-- CAMERA OVERLAY -->
+    <div class="overlay" id="camOverlay" role="dialog" aria-modal="true" aria-label="Leitura de código de barras pela câmera">
+      <div class="sheet">
+        <h3>Bipar etiqueta</h3>
+        <p class="hint">Aponte a câmera para o código de barras da etiqueta. A leitura é contínua: pode bipar várias caixas sem fechar.</p>
+        <video id="camVideo" playsinline muted></video>
+        <p class="cam-status" id="camStatus">Abrindo a câmera…</p>
+        <p class="cam-status" id="camLast" style="color:var(--ok)"></p>
+        <div class="row" style="justify-content:flex-end; margin-top:10px">
+          <button class="primary" id="btnCamClose">Fechar câmera</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- AVARIA MODAL -->
+    <div class="overlay" id="avOverlay" role="dialog" aria-modal="true" aria-label="Registrar avaria">
+      <div class="sheet">
+        <h3>Registrar avaria</h3>
+        <div class="sol-alarm hidden" id="avAlarm">ALARME: este problema está aguardando solução. Descreva a minuta da solução no campo ao final para baixar o alarme.</div>
+        <p class="hint" style="margin-bottom:2px">Item: <span class="code-chip" id="avCode"></span></p>
+        <p class="hint" id="avDesc"></p>
+        <label class="lbl">Tipo de avaria (toque nos que se aplicam)</label>
+        <div class="chips" id="avChips">
+          <button data-t="Caixa amassada" aria-pressed="false">Caixa amassada</button>
+          <button data-t="Caixa molhada" aria-pressed="false">Caixa molhada</button>
+          <button data-t="Caixa rasgada" aria-pressed="false">Caixa rasgada</button>
+          <button data-t="Embalagem violada" aria-pressed="false">Embalagem violada</button>
+          <button data-t="Produto quebrado" aria-pressed="false">Produto quebrado</button>
+          <button data-t="Vazamento" aria-pressed="false">Vazamento</button>
+        </div>
+        <label class="lbl" for="avText">Descrição do que você viu</label>
+        <textarea id="avText" placeholder="Ex.: canto da caixa afundado, fita rompida, conteúdo aparentemente intacto…"></textarea>
+        <label class="lbl" style="margin-top:12px">Foto da avaria (câmera ou galeria)</label>
+        <div class="row">
+          <button id="btnAvPhoto">Tirar / escolher foto</button>
+          <button class="ghost small hidden" id="btnAvPhotoRemove">Remover foto</button>
+        </div>
+        <input type="file" id="avPhotoInput" accept="image/*" capture="environment" class="hidden" />
+        <img class="photo-prev" id="avPhotoPrev" alt="Foto da avaria registrada" />
+        <label class="lbl" for="avSolution" style="margin-top:14px">Solução do problema (minuta)</label>
+        <textarea id="avSolution" placeholder="Descreva a solução ou a minuta dela. Ex.: caixa substituída e mercadoria reembalada; avaria lançada no sistema e foto enviada ao remetente; aguardando coleta da transportadora…"></textarea>
+        <p class="hint" style="margin-bottom:0">Enquanto a solução não for descrita, o item fica com alarme de “aguardando solução” no resumo e na lista.</p>
+        <div class="sheet-actions">
+          <button class="ghost" id="btnAvCancel">Cancelar</button>
+          <button class="danger hidden" id="btnAvDelete">Excluir avaria</button>
+          <button class="primary" id="btnAvSave">Salvar avaria</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      /* ============================== ESTADO ============================== */
+      var state = {
+        loaded: false,
+        fileName: "",
+        rawRows: [],        // linhas da planilha (array de arrays)
+        headers: [],
+        items: new Map(),   // codigo -> item
+        order: [],          // ordem dos códigos conforme relatório
+        extras: new Map(),  // codigo bipado que não consta -> {code, count, avaria}
+        extraOrder: [],
+        filter: "all",
+        avTarget: null,     // {kind:'item'|'extra', code}
+        avPhotoData: null
+      };
+
+      function $(id) { return document.getElementById(id); }
+      function norm(s) {
+        return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      }
+      function cleanCode(s) { return String(s == null ? "" : s).trim(); }
+
+      /* ============ VOLUME DA ETIQUETA (ex.: 2/5) ============ */
+      // Reconhece o número do volume no fim do código: "699650-2/5", "ABC 2/5", "1232/5".
+      function parseVolSuffix(code) {
+        var m = /(\d{1,3})\s*\/\s*(\d{1,3})\s*$/.exec(String(code));
+        if (!m) return null;
+        var vol = parseInt(m[1], 10), total = parseInt(m[2], 10);
+        if (total < 2 || total > 999 || vol < 1 || vol > total) return null;
+        var base = String(code).slice(0, m.index).replace(/[\s\-_.]+$/, "").trim();
+        if (!base) return null;
+        return { base: base, vol: vol, total: total };
+      }
+      function expectedVolList(it) {
+        if (!it.vols) return null;
+        if (it.vols.expectedSet) {
+          return Object.keys(it.vols.expectedSet).map(function (k) { return parseInt(k, 10); })
+            .sort(function (a, b) { return a - b; });
+        }
+        var arr = [];
+        for (var v = 1; v <= it.vols.total; v++) arr.push(v);
+        return arr;
+      }
+      // Lista dos volumes que faltam — só é confiável quando toda bipagem trouxe o número do volume.
+      function missingVolList(it) {
+        if (!it.vols || it.vols.unidentified > 0) return null;
+        return expectedVolList(it).filter(function (v) { return !it.vols.scanned[v]; });
+      }
+      function missingText(it) {
+        var miss = it.expected - it.found;
+        if (miss <= 0 || !it.vols) return "";
+        var list = missingVolList(it);
+        if (list && list.length === 1) return "Falta o volume " + list[0] + "/" + it.vols.total + ".";
+        if (list && list.length > 1) return "Faltam os volumes " + list.map(function (v) { return v + "/" + it.vols.total; }).join(", ") + ".";
+        return "Faltam " + miss + " volume(s), mas alguma etiqueta bipada não traz o número do volume — não dá pra dizer qual é.";
+      }
+      function syncVols(it) {
+        if (it.vols && it.vols.expectedSet) { it.vols = null; return; } // linha simples misturada: volta a contar
+        if (!it.vols && it.expected > 1) it.vols = { total: it.expected, scanned: {}, expectedSet: null, unidentified: 0 };
+        else if (it.vols) it.vols.total = it.expected;
+      }
+
+      /* ============================== ÁUDIO (bipes) ============================== */
+      var audioCtx = null;
+      function beep(freq, dur) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = "sine"; o.frequency.value = freq;
+          g.gain.setValueAtTime(0.15, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(); o.stop(audioCtx.currentTime + dur);
+        } catch (e) { /* sem áudio, segue o jogo */ }
+      }
+      function beepOk() { beep(1180, 0.12); }
+      function beepErr() { beep(220, 0.25); }
+      function beepWarn() { beep(620, 0.15); setTimeout(function () { beep(620, 0.15); }, 180); }
+
+      /* ============================== IMPORTAÇÃO ============================== */
+      var drop = $("drop"), fileInput = $("fileInput");
+      $("btnPick").addEventListener("click", function () { fileInput.click(); });
+      fileInput.addEventListener("change", function () {
+        if (fileInput.files && fileInput.files[0]) readFile(fileInput.files[0]);
+        fileInput.value = "";
+      });
+      ["dragenter", "dragover"].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("drag"); });
+      });
+      ["dragleave", "drop"].forEach(function (ev) {
+        drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("drag"); });
+      });
+      drop.addEventListener("drop", function (e) {
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) readFile(f);
+      });
+
+      function readFile(file) {
+        state.fileName = file.name;
+        var isCsvText = /\.csv$|\.tsv$/i.test(file.name);
+        var reader = new FileReader();
+        reader.onerror = function () { showFeedback("bad", "Não consegui ler o arquivo", "Confira se o arquivo não está corrompido e tente de novo."); };
+        if (typeof XLSX !== "undefined") {
+          reader.onload = function (e) {
+            try {
+              var wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+              var ws = wb.Sheets[wb.SheetNames[0]];
+              var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true });
+              onRowsLoaded(rows, file.name);
+            } catch (err) {
+              if (isCsvText) readCsvFallback(file); else showFeedback("bad", "Não consegui abrir a planilha", "O arquivo não parece ser um Excel/CSV válido.");
+            }
+          };
+          reader.readAsArrayBuffer(file);
+        } else if (isCsvText) {
+          readCsvFallback(file);
+        } else {
+          showFeedback("bad", "Leitor de Excel indisponível", "Sem conexão para carregar o leitor de planilhas. Exporte o relatório como CSV e importe o CSV — ele funciona sem internet.");
+        }
+      }
+
+      function readCsvFallback(file) {
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          var text = String(e.target.result || "");
+          var delim = text.indexOf(";") > text.indexOf(",") ? ";" : ",";
+          var rows = parseCsv(text, delim);
+          onRowsLoaded(rows, file.name);
+        };
+        reader.onerror = function () { showFeedback("bad", "Não consegui ler o CSV", "Tente salvar o arquivo de novo e importar outra vez."); };
+        reader.readAsText(file, "UTF-8");
+      }
+      function parseCsv(text, delim) {
+        var rows = [], row = [], cur = "", inQ = false, i, c;
+        text = text.replace(/^\ufeff/, "");
+        for (i = 0; i < text.length; i++) {
+          c = text[i];
+          if (inQ) {
+            if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+            else cur += c;
+          } else if (c === '"') inQ = true;
+          else if (c === delim) { row.push(cur); cur = ""; }
+          else if (c === "\n" || c === "\r") {
+            if (c === "\r" && text[i + 1] === "\n") i++;
+            row.push(cur); cur = ""; rows.push(row); row = [];
+          } else cur += c;
+        }
+        if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+        return rows;
+      }
+
+      function onRowsLoaded(rows, name) {
+        rows = rows.filter(function (r) { return r.some(function (c) { return String(c).trim() !== ""; }); });
+        if (rows.length < 2) {
+          showFeedback("bad", "Planilha vazia ou sem dados", "A planilha precisa do cabeçalho e de pelo menos uma linha de item.");
+          return;
+        }
+        state.rawRows = rows;
+        state.headers = rows[0].map(function (h, i) {
+          var t = String(h).trim();
+          return t === "" ? ("Coluna " + (i + 1)) : t;
+        });
+        $("fileName").textContent = name;
+        $("fileRows").textContent = (rows.length - 1) + " linha(s) de dados";
+        fillSelect($("colCode"), guessCol(["etiqueta", "codigo", "cte", "chave", "nota", "nf", "volume id", "id"], 0));
+        fillSelect($("colQty"), guessCol(["volumes", "volume", "quantidade", "qtd", "qtde", "caixas", "pecas"], -1), true);
+        fillSelect($("colDesc"), guessCol(["destinatario", "cliente", "descricao", "endereco", "cidade", "remetente"], -1), true);
+        // Jogou a planilha, ativou: detecta as colunas e carrega o relatório sozinho.
+        if (!loadReport(true)) {
+          $("mapArea").classList.remove("hidden");
+          $("mapArea").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+      function fillSelect(sel, guessIdx, optional) {
+        sel.innerHTML = "";
+        if (optional) {
+          var o0 = document.createElement("option");
+          o0.value = "-1"; o0.textContent = "— não usar —";
+          sel.appendChild(o0);
+        }
+        state.headers.forEach(function (h, i) {
+          var o = document.createElement("option");
+          o.value = String(i); o.textContent = h;
+          sel.appendChild(o);
+        });
+        sel.value = String(guessIdx);
+      }
+      function guessCol(keys, fallback) {
+        for (var k = 0; k < keys.length; k++) {
+          for (var i = 0; i < state.headers.length; i++) {
+            if (norm(state.headers[i]).indexOf(keys[k]) !== -1) return i;
+          }
+        }
+        return fallback;
+      }
+
+      function loadReport(auto) {
+        var ci = parseInt($("colCode").value, 10);
+        var qi = parseInt($("colQty").value, 10);
+        var di = parseInt($("colDesc").value, 10);
+        state.items.clear(); state.order = [];
+        state.extras.clear(); state.extraOrder = [];
+        var skipped = 0, merged = 0;
+        for (var r = 1; r < state.rawRows.length; r++) {
+          var row = state.rawRows[r];
+          var code = cleanCode(row[ci]);
+          if (!code) { skipped++; continue; }
+          var qty = 1;
+          if (qi >= 0) {
+            var q = parseFloat(String(row[qi]).replace(",", "."));
+            if (!isNaN(q) && q > 0) qty = Math.round(q);
+          }
+          var desc = di >= 0 ? String(row[di] == null ? "" : row[di]).trim() : "";
+          var pv = parseVolSuffix(code);
+          if (pv) {
+            // Planilha lista cada volume com o número dele (ex.: 699650-2/5):
+            // agrupa os volumes no mesmo item pra saber exatamente qual falta.
+            var vit = state.items.get(pv.base);
+            if (!vit) {
+              vit = { code: pv.base, desc: "", expected: 0, found: 0, avaria: null, vols: null };
+              state.items.set(pv.base, vit);
+              state.order.push(pv.base);
+            }
+            if (!vit.vols) vit.vols = { total: pv.total, scanned: {}, expectedSet: {}, unidentified: 0 };
+            vit.vols.total = pv.total;
+            if (vit.vols.expectedSet[pv.vol]) merged++;
+            else { vit.vols.expectedSet[pv.vol] = true; vit.expected++; }
+            if (!vit.desc && desc) vit.desc = desc;
+            continue;
+          }
+          if (state.items.has(code)) {
+            var it = state.items.get(code);
+            it.expected += qty; merged++;
+            if (!it.desc && desc) it.desc = desc;
+            syncVols(it);
+          } else {
+            var nit = { code: code, desc: desc, expected: qty, found: 0, avaria: null, vols: null };
+            state.items.set(code, nit);
+            state.order.push(code);
+            syncVols(nit);
+          }
+        }
+        if (state.items.size === 0) {
+          showFeedback("bad", "Nenhum código encontrado", "A coluna escolhida como código está vazia. Ajuste as colunas na etapa 1 e toque em aplicar.");
+          return false;
+        }
+        state.loaded = true;
+        $("mapArea").classList.add("hidden");
+        $("loadedInfo").classList.remove("hidden");
+        var total = totalExpected();
+        $("loadedBadge").textContent = "Relatório ativo: " + state.items.size + " item(ns), " + total + " unidade(s) esperada(s)" + (merged ? " · " + merged + " linha(s) repetida(s) somadas" : "") + (skipped ? " · " + skipped + " linha(s) sem código ignoradas" : "");
+        showFeedback("ok", auto ? "Planilha recebida — configurações ativadas" : "Relatório carregado",
+          "Colunas detectadas e confronto pronto: " + state.items.size + " item(ns), " + total + " unidade(s) esperada(s). Pode começar a bipar as caixas na etapa 2.");
+        renderAll();
+        $("scanInput").focus();
+        return true;
+      }
+      $("btnLoad").addEventListener("click", function () { loadReport(false); });
+      $("btnAdjust").addEventListener("click", function () {
+        $("mapArea").classList.remove("hidden");
+        $("mapArea").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+      $("btnReimport").addEventListener("click", function () {
+        armTwoStep($("btnReimport"), "Trocar relatório", function () { resetAll(); fileInput.click(); });
+      });
+
+      $("btnExample").addEventListener("click", function () {
+        var rows = [
+          ["CTE", "Destinatário", "Volumes"],
+          ["699644", "Comércio Exemplo Ltda — Porto Alegre/RS", 3],
+          ["699645", "Maria Exemplo — Rua das Flores, Alvorada/RS", 1],
+          ["699646", "Distribuidora Exemplo S.A. — Canoas/RS", 5],
+          ["699647", "João Exemplo — Av. Central, Viamão/RS", 2],
+          ["699648", "Loja Exemplo do Bairro — Cachoeirinha/RS", 1],
+          ["699649", "Padaria Exemplo — Porto Alegre/RS", 4],
+          ["699650-1/3", "Mercadoria Exemplo — volumes etiquetados um a um", 1],
+          ["699650-2/3", "Mercadoria Exemplo — volumes etiquetados um a um", 1],
+          ["699650-3/3", "Mercadoria Exemplo — volumes etiquetados um a um", 1]
+        ];
+        state.fileName = "exemplo";
+        onRowsLoaded(rows, "Relatório de exemplo (dados fictícios)");
+      });
+
+      /* ============================== BIPAGEM ============================== */
+      function totalExpected() { var t = 0; state.items.forEach(function (i) { t += i.expected; }); return t; }
+      function totalFound() { var t = 0; state.items.forEach(function (i) { t += Math.min(i.found, i.expected); }); return t; }
+
+      function matchScan(raw) {
+        if (state.items.has(raw)) return { item: state.items.get(raw), vol: null, total: null };
+        var pv = parseVolSuffix(raw);
+        if (pv && state.items.has(pv.base)) return { item: state.items.get(pv.base), vol: pv.vol, total: pv.total };
+        // código lido pode ser a chave do CT-e (44 dígitos) contendo o número do CTE
+        var best = null;
+        state.items.forEach(function (it) {
+          if (it.code.length >= 4 && raw.indexOf(it.code) !== -1) {
+            if (!best || it.code.length > best.code.length) best = it;
+          }
+        });
+        if (best) return { item: best, vol: null, total: null };
+        return null;
+      }
+
+      function processScan(rawCode, source) {
+        var code = cleanCode(rawCode);
+        if (!code) return;
+        if (!state.loaded) {
+          beepErr();
+          showFeedback("bad", "Nenhum relatório carregado", "Importe a planilha na etapa 1 antes de bipar — sem relatório não há com o que confrontar.");
+          return;
+        }
+        var m = matchScan(code);
+        if (m) {
+          var item = m.item;
+          // Etiqueta traz o número do volume (2/5) e o item ainda não rastreia volumes: adota o rastreio.
+          if (m.vol !== null && !item.vols && item.expected > 1 && m.total === item.expected) {
+            item.vols = { total: m.total, scanned: {}, expectedSet: null, unidentified: item.found };
+          }
+          if (m.vol !== null && item.vols && m.total === item.vols.total) {
+            if (item.vols.expectedSet && !item.vols.expectedSet[m.vol]) {
+              beepWarn();
+              showFeedback("warn", "Volume " + m.vol + "/" + m.total + " não consta neste item: " + item.code,
+                "O relatório lista outros volumes deste item, então este não entra na contagem do esperado." + (item.desc ? " " + item.desc : ""), item);
+            } else if (item.vols.scanned[m.vol]) {
+              beepWarn();
+              showFeedback("warn", "Volume " + m.vol + "/" + item.vols.total + " já bipado: " + item.code,
+                "Essa mesma etiqueta já foi lida neste inventário, então não contei de novo. " + missingText(item) + (item.desc ? " " + item.desc : ""), item);
+            } else {
+              item.vols.scanned[m.vol] = true;
+              item.found++;
+              if (item.found >= item.expected) {
+                beepOk();
+                showFeedback("ok", "Completo: " + item.code,
+                  "Todos os " + item.expected + " volumes foram bipados — o último foi o " + m.vol + "/" + item.vols.total + "." + (item.desc ? " " + item.desc : ""), item);
+              } else {
+                beepOk();
+                showFeedback("ok", "Bipado o volume " + m.vol + "/" + item.vols.total + ": " + item.code,
+                  missingText(item) + (item.desc ? " " + item.desc : ""), item);
+              }
+            }
+            renderAll();
+            return;
+          }
+          item.found++;
+          if (item.vols) item.vols.unidentified++;
+          if (item.found > item.expected) {
+            beepWarn();
+            showFeedback("warn", "Bipado a mais: " + item.code,
+              "Esse item já estava completo (" + item.expected + " de " + item.expected + "). Esta leitura ficou registrada como excedente (" + item.found + " bipadas no total)." + (item.desc ? " " + item.desc : ""),
+              item);
+          } else if (item.found === item.expected) {
+            beepOk();
+            showFeedback("ok", "Completo: " + item.code,
+              "Todas as " + item.expected + " unidade(s) foram bipadas." + (item.desc ? " " + item.desc : ""), item);
+          } else {
+            beepOk();
+            showFeedback("ok", "Bipado: " + item.code,
+              "Registrado " + item.found + " de " + item.expected + " unidade(s). " + missingText(item) + (item.desc ? " " + item.desc : ""), item);
+          }
+        } else {
+          var ex = state.extras.get(code);
+          if (ex) { ex.count++; } else {
+            ex = { code: code, count: 1, avaria: null };
+            state.extras.set(code, ex); state.extraOrder.push(code);
+          }
+          beepErr();
+          showFeedback("bad", "Não consta no relatório: " + code,
+            "Essa etiqueta não está no relatório de pendências. Ficou registrada na lista de itens que não constam (bipada " + ex.count + "x). Separe a caixa e avise o responsável.", null);
+        }
+        renderAll();
+      }
+
+      function showFeedback(kind, title, text, item) {
+        var fb = $("feedback");
+        fb.className = "feedback show " + kind;
+        fb.innerHTML = "";
+        var b = document.createElement("div"); b.className = "big"; b.textContent = title;
+        var p = document.createElement("p"); p.textContent = text;
+        fb.appendChild(b); fb.appendChild(p);
+        if (item) {
+          var row = document.createElement("div"); row.className = "row"; row.style.marginTop = "10px";
+          var btn = document.createElement("button");
+          btn.textContent = item.avaria ? "Editar avaria deste item" : "Registrar avaria neste item";
+          btn.addEventListener("click", function () { openAvaria("item", item.code); });
+          row.appendChild(btn);
+          fb.appendChild(row);
+        }
+      }
+
+      $("btnScanManual").addEventListener("click", function () {
+        processScan($("scanInput").value, "manual");
+        $("scanInput").value = ""; $("scanInput").focus();
+      });
+      $("scanInput").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          processScan($("scanInput").value, "manual");
+          $("scanInput").value = "";
+        }
+      });
+
+      /* ============================== CÂMERA / CÓDIGO DE BARRAS ============================== */
+      var camStream = null, camTimer = null, zxingReader = null, lastCamCode = "", lastCamAt = 0;
+      $("btnCamera").addEventListener("click", openCamera);
+      $("btnCamClose").addEventListener("click", closeCamera);
+
+      function setCamStatus(t) { $("camStatus").textContent = t; }
+      function camHit(code) {
+        var now = Date.now();
+        if (code === lastCamCode && now - lastCamAt < 2500) return;
+        lastCamCode = code; lastCamAt = now;
+        $("camLast").textContent = "Último bip: " + code;
+        processScan(code, "camera");
+      }
+      function openCamera() {
+        $("camOverlay").classList.add("show");
+        $("camLast").textContent = "";
+        lastCamCode = ""; lastCamAt = 0;
+        var video = $("camVideo");
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setCamStatus("Este navegador não dá acesso à câmera. Use o Chrome no Android ou digite o código na etapa 2.");
+          return;
+        }
+        setCamStatus("Abrindo a câmera…");
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+          .then(function (stream) {
+            camStream = stream;
+            video.srcObject = stream;
+            video.play().catch(function () {});
+            startDecoding(video);
+          })
+          .catch(function (err) {
+            if (err && err.name === "NotAllowedError") {
+              setCamStatus("Câmera bloqueada. Toque no cadeado ao lado do endereço do site, abra Permissões, libere a Câmera e tente de novo. No Chrome, o site aparece como muse.ai.");
+            } else {
+              setCamStatus("Não foi possível abrir a câmera (" + (err && err.name ? err.name : "erro") + "). Feche outros apps que estejam usando a câmera e tente de novo, ou digite o código.");
+            }
+          });
+      }
+      function startDecoding(video) {
+        if ("BarcodeDetector" in window) {
+          var detector;
+          try { detector = new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "ean_8", "qr_code", "itf", "upc_a", "upc_e"] }); }
+          catch (e) { detector = new BarcodeDetector(); }
+          setCamStatus("Câmera aberta — aponte para o código de barras.");
+          var tick = function () {
+            if (!camStream) return;
+            detector.detect(video).then(function (codes) {
+              if (codes && codes.length) camHit(codes[0].rawValue);
+            }).catch(function () {}).then(function () {
+              if (camStream) camTimer = setTimeout(tick, 180);
+            });
+          };
+          tick();
+        } else if (typeof ZXing !== "undefined") {
+          // O ZXing abre a câmera por conta própria: libera o stream aberto acima.
+          if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+          video.srcObject = null;
+          try {
+            zxingReader = new ZXing.BrowserMultiFormatReader();
+            setCamStatus("Câmera aberta — aponte para o código de barras.");
+            zxingReader.decodeFromVideoDevice(undefined, video, function (result) {
+              if (result) camHit(result.getText());
+            });
+          } catch (e) {
+            setCamStatus("Não consegui iniciar o leitor de códigos. Digite o código na etapa 2.");
+          }
+        } else {
+          setCamStatus("Leitor de códigos indisponível neste navegador. Digite o código na etapa 2.");
+        }
+      }
+      function closeCamera() {
+        $("camOverlay").classList.remove("show");
+        if (camTimer) { clearTimeout(camTimer); camTimer = null; }
+        if (zxingReader) { try { zxingReader.reset(); } catch (e) {} zxingReader = null; }
+        if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+        var video = $("camVideo"); video.srcObject = null;
+        $("scanInput").focus();
+      }
+
+      /* ============ BIPAR POR FOTO (aplicativo de câmera do celular) ============ */
+      // O input de arquivo com capture abre o app de câmera do celular, sem passar
+      // pela permissão de câmera do navegador — funciona com a câmera do Chrome bloqueada.
+      // A leitura do código é feita localmente e o código entra no mesmo processScan
+      // da câmera ao vivo (volume 2/5, volume já bipado, não consta, etc.).
+      $("btnPhotoScan").addEventListener("click", function () { $("photoScanInput").click(); });
+      $("photoScanInput").addEventListener("change", function () {
+        var f = $("photoScanInput").files && $("photoScanInput").files[0];
+        $("photoScanInput").value = "";
+        if (!f) return;
+        showFeedback("warn", "Lendo o código da foto…", "Aguarde um instante: estou procurando o código de barras na foto, aqui no seu aparelho mesmo.");
+        decodeBarcodeFromPhoto(f).then(function (code) {
+          if (code) {
+            processScan(code, "foto");
+          } else {
+            beepErr();
+            showFeedback("bad", "Não achei código de barras nessa foto",
+              "Tire outra foto de mais perto, com boa luz, a etiqueta bem no centro e sem tremer. Se mesmo assim não ler, digite o código no campo acima.");
+          }
+        }).catch(function () {
+          beepErr();
+          showFeedback("bad", "Não consegui ler essa foto", "Tente fotografar a etiqueta de novo ou digite o código no campo acima.");
+        });
+      });
+
+      function decodeBarcodeFromPhoto(file) {
+        return new Promise(function (resolve, reject) {
+          var url = URL.createObjectURL(file);
+          var img = new Image();
+          img.onload = function () {
+            detectFromPhotoImg(img).then(function (code) {
+              URL.revokeObjectURL(url);
+              resolve(code);
+            }, function () {
+              URL.revokeObjectURL(url);
+              reject(new Error("decode"));
+            });
+          };
+          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("img")); };
+          img.src = url;
+        });
+      }
+      function detectFromPhotoImg(img) {
+        if ("BarcodeDetector" in window) {
+          var detector = null;
+          try { detector = new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "ean_8", "qr_code", "itf", "upc_a", "upc_e"] }); }
+          catch (e) { try { detector = new BarcodeDetector(); } catch (e2) { detector = null; } }
+          if (detector) {
+            return detector.detect(img).then(function (codes) {
+              if (codes && codes.length && codes[0].rawValue) return codes[0].rawValue;
+              return zxingFromPhoto(img);
+            }).catch(function () { return zxingFromPhoto(img); });
+          }
+        }
+        return Promise.resolve(zxingFromPhoto(img));
+      }
+      function drawPhotoCanvas(img, deg) {
+        var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        var scale = Math.min(1, 1600 / Math.max(iw, ih));
+        var w = Math.max(1, Math.round(iw * scale)), h = Math.max(1, Math.round(ih * scale));
+        var swap = deg === 90 || deg === 270;
+        var cv = document.createElement("canvas");
+        cv.width = swap ? h : w; cv.height = swap ? w : h;
+        var ctx = cv.getContext("2d");
+        ctx.translate(cv.width / 2, cv.height / 2);
+        ctx.rotate(deg * Math.PI / 180);
+        ctx.drawImage(img, -w / 2, -h / 2, w, h);
+        return cv;
+      }
+      function zxingFromPhoto(img) {
+        if (typeof ZXing === "undefined") return null;
+        var reader;
+        try {
+          reader = new ZXing.MultiFormatReader();
+          var hints = new Map();
+          hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+          reader.setHints(hints);
+        } catch (e) { return null; }
+        var angles = [0, 90, 180, 270];
+        for (var a = 0; a < angles.length; a++) {
+          try {
+            var cv = drawPhotoCanvas(img, angles[a]);
+            var data = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
+            var source = new ZXing.RGBLuminanceSource(data.data, cv.width, cv.height);
+            var bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(source));
+            var result = reader.decode(bitmap);
+            if (result && result.getText()) return result.getText();
+          } catch (e) { /* sem código nesse ângulo: tenta o próximo */ }
+        }
+        return null;
+      }
+
+      /* ============================== AVARIA ============================== */
+      var avChips = $("avChips");
+      avChips.addEventListener("click", function (e) {
+        var btn = e.target.closest("button[data-t]");
+        if (!btn) return;
+        btn.setAttribute("aria-pressed", btn.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      });
+      $("btnAvPhoto").addEventListener("click", function () { $("avPhotoInput").click(); });
+      $("avPhotoInput").addEventListener("change", function () {
+        var f = $("avPhotoInput").files && $("avPhotoInput").files[0];
+        if (!f) return;
+        var img = new Image();
+        var url = URL.createObjectURL(f);
+        img.onload = function () {
+          var max = 1024, w = img.width, h = img.height;
+          var scale = Math.min(1, max / Math.max(w, h));
+          var cv = document.createElement("canvas");
+          cv.width = Math.round(w * scale); cv.height = Math.round(h * scale);
+          cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+          URL.revokeObjectURL(url);
+          state.avPhotoData = cv.toDataURL("image/jpeg", 0.82);
+          showAvPhoto();
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); warnText("Não consegui ler essa foto. Tente outra imagem."); };
+        img.src = url;
+        $("avPhotoInput").value = "";
+      });
+      function warnText(t) { showFeedback("warn", "Atenção", t); }
+      function showAvPhoto() {
+        var prev = $("avPhotoPrev");
+        if (state.avPhotoData) {
+          prev.src = state.avPhotoData; prev.style.display = "block";
+          $("btnAvPhotoRemove").classList.remove("hidden");
+        } else {
+          prev.removeAttribute("src"); prev.style.display = "none";
+          $("btnAvPhotoRemove").classList.add("hidden");
+        }
+      }
+      $("btnAvPhotoRemove").addEventListener("click", function () { state.avPhotoData = null; showAvPhoto(); });
+
+      function getTarget(kind, code) {
+        return kind === "item" ? state.items.get(code) : state.extras.get(code);
+      }
+      function hasSolution(t) {
+        return !!(t && t.avaria && t.avaria.solution && t.avaria.solution.trim() !== "");
+      }
+      function openAvaria(kind, code) {
+        state.avTarget = { kind: kind, code: code };
+        var t = getTarget(kind, code);
+        $("avCode").textContent = code;
+        $("avDesc").textContent = (t && t.desc) ? t.desc : (kind === "extra" ? "Item que não consta no relatório." : "");
+        var av = t ? t.avaria : null;
+        avChips.querySelectorAll("button[data-t]").forEach(function (b) {
+          b.setAttribute("aria-pressed", av && av.types.indexOf(b.getAttribute("data-t")) !== -1 ? "true" : "false");
+        });
+        $("avText").value = av ? av.text : "";
+        $("avSolution").value = av ? (av.solution || "") : "";
+        $("avAlarm").classList.toggle("hidden", !(av && !hasSolution(t)));
+        state.avPhotoData = av ? av.photo : null;
+        showAvPhoto();
+        $("btnAvDelete").classList.toggle("hidden", !av);
+        $("avOverlay").classList.add("show");
+      }
+      function closeAvaria() { $("avOverlay").classList.remove("show"); state.avTarget = null; state.avPhotoData = null; }
+      $("btnAvCancel").addEventListener("click", closeAvaria);
+      $("btnAvDelete").addEventListener("click", function () {
+        if (!state.avTarget) return;
+        var t = getTarget(state.avTarget.kind, state.avTarget.code);
+        if (t) t.avaria = null;
+        closeAvaria(); renderAll();
+      });
+      $("btnAvSave").addEventListener("click", function () {
+        if (!state.avTarget) return;
+        var types = [];
+        avChips.querySelectorAll("button[data-t][aria-pressed='true']").forEach(function (b) { types.push(b.getAttribute("data-t")); });
+        var text = $("avText").value.trim();
+        var solution = $("avSolution").value.trim();
+        if (!types.length && !text && !state.avPhotoData && !solution) {
+          $("avText").focus();
+          $("avText").placeholder = "Descreva a avaria, escolha um tipo acima, anexe a foto ou descreva a solução para salvar.";
+          return;
+        }
+        var t = getTarget(state.avTarget.kind, state.avTarget.code);
+        if (t) t.avaria = { types: types, text: text, photo: state.avPhotoData, solution: solution };
+        beepWarn();
+        closeAvaria(); renderAll();
+      });
+
+      /* ============================== RENDER ============================== */
+      function itemStatus(it) {
+        if (it.found === 0) return "missing";
+        if (it.found < it.expected) return "partial";
+        return "found";
+      }
+      function renderAll() { renderStats(); renderItems(); renderMissingBox(); }
+
+      function renderStats() {
+        var exp = totalExpected(), fnd = totalFound();
+        var missing = exp - fnd;
+        var extraUnits = 0; state.extras.forEach(function (e) { extraUnits += e.count; });
+        var overUnits = 0; state.items.forEach(function (i) { if (i.found > i.expected) overUnits += i.found - i.expected; });
+        var dmg = 0, noSol = 0;
+        state.items.forEach(function (i) { if (i.avaria) { dmg++; if (!hasSolution(i)) noSol++; } });
+        state.extras.forEach(function (e) { if (e.avaria) { dmg++; if (!hasSolution(e)) noSol++; } });
+        $("stExpected").textContent = exp;
+        $("stFound").textContent = fnd;
+        $("stMissing").textContent = missing;
+        $("stExtra").textContent = extraUnits + overUnits;
+        $("stDamage").textContent = dmg;
+        $("stNoSol").textContent = noSol;
+        var banner = $("solBanner");
+        if (noSol > 0) {
+          banner.textContent = "ALARME: " + noSol + " problema(s) com avaria aguardando solução. Abra o item na etapa 4 e descreva a minuta da solução para baixar o alarme.";
+          banner.classList.remove("hidden");
+        } else {
+          banner.textContent = "";
+          banner.classList.add("hidden");
+        }
+        var pct = exp ? Math.round((fnd / exp) * 100) : 0;
+        $("progBar").style.width = pct + "%";
+        $("progText").textContent = state.loaded
+          ? (missing === 0 && exp > 0
+              ? "Inventário fechado: tudo que estava no relatório foi bipado (" + pct + "%)."
+              : "Conferido " + fnd + " de " + exp + " unidades (" + pct + "%). Faltam " + missing + ".")
+          : "Carregue um relatório para começar.";
+      }
+
+      function renderItems() {
+        var list = $("itemList");
+        list.innerHTML = "";
+        if (!state.loaded) {
+          list.innerHTML = '<p class="empty">Nenhum relatório carregado ainda. Importe a planilha na etapa 1 — os itens aparecem aqui e mudam de cor conforme você bipa.</p>';
+          return;
+        }
+        var f = state.filter, shown = 0;
+        state.order.forEach(function (code) {
+          var it = state.items.get(code);
+          var st = itemStatus(it);
+          if (f === "missing" && st !== "missing" && st !== "partial") return;
+          if (f === "found" && st !== "found") return;
+          if (f === "damage" && !it.avaria) return;
+          if (f === "nosol" && !(it.avaria && !hasSolution(it))) return;
+          if (f === "extra") return;
+          shown++;
+          list.appendChild(itemCard(it, st));
+        });
+        if (f === "all" || f === "extra") {
+          state.extraOrder.forEach(function (code) {
+            var ex = state.extras.get(code);
+            if (f === "all" || f === "extra") { shown++; list.appendChild(extraCard(ex)); }
+          });
+        }
+        if (f === "damage" || f === "nosol") {
+          state.extraOrder.forEach(function (code) {
+            var ex = state.extras.get(code);
+            if (ex.avaria && (f === "damage" || !hasSolution(ex))) { shown++; list.appendChild(extraCard(ex)); }
+          });
+        }
+        if (!shown) list.innerHTML = '<p class="empty">Nenhum item neste filtro.</p>';
+      }
+
+      function statusBadge(it) {
+        var st = itemStatus(it);
+        if (st === "found") return '<span class="badge ok">✓ Bipado' + (it.found > it.expected ? " (+" + (it.found - it.expected) + " excedente)" : "") + "</span>";
+        if (st === "partial") return '<span class="badge warn">Parcial</span>';
+        return '<span class="badge bad">✕ Faltando</span>';
+      }
+      function avariaHtml(t, kind) {
+        if (!t.avaria) return "";
+        var parts = [];
+        if (t.avaria.types.length) parts.push(t.avaria.types.join(", "));
+        if (t.avaria.text) parts.push(t.avaria.text);
+        var solved = hasSolution(t);
+        var h = '<div class="avaria-box' + (solved ? " solved" : "") + '"><strong>Avaria:</strong> ' + escapeHtml(parts.join(" — ") || "registrada com foto");
+        if (solved) h += "<br><strong>Solução (minuta):</strong> " + escapeHtml(t.avaria.solution);
+        else h += "<br><strong>Solução:</strong> aguardando — descreva a minuta da solução para baixar o alarme.";
+        h += "</div>";
+        return h;
+      }
+      function solBadge(t) {
+        if (!t.avaria) return "";
+        return hasSolution(t)
+          ? ' <span class="badge ok">Solucionado</span>'
+          : ' <span class="badge bad">Aguardando solução</span>';
+      }
+      function itemCard(it, st) {
+        var div = document.createElement("div");
+        div.className = "item " + st;
+        var top = document.createElement("div"); top.className = "item-top";
+        var left = document.createElement("div");
+        left.innerHTML = '<span class="code-chip"></span>' + (it.desc ? '<div class="item-desc"></div>' : "");
+        left.querySelector(".code-chip").textContent = it.code;
+        if (it.desc) left.querySelector(".item-desc").textContent = it.desc;
+        top.appendChild(left);
+        var badge = document.createElement("span"); badge.innerHTML = statusBadge(it);
+        top.appendChild(badge);
+        div.appendChild(top);
+        var meta = document.createElement("div"); meta.className = "item-meta";
+        meta.innerHTML = '<span class="count">' + it.found + " / " + it.expected + " bipada(s)</span>";
+        meta.innerHTML += solBadge(it);
+        var btn = document.createElement("button");
+        btn.className = "small"; btn.textContent = it.avaria ? "Editar avaria" : "Registrar avaria";
+        btn.addEventListener("click", function () { openAvaria("item", it.code); });
+        meta.appendChild(btn);
+        if (it.found < it.expected) {
+          var b2 = document.createElement("button");
+          b2.className = "small ghost"; b2.textContent = "Bipar +1 sem câmera";
+          b2.addEventListener("click", function () { processScan(it.code, "manual"); });
+          meta.appendChild(b2);
+        }
+        div.appendChild(meta);
+        if (it.vols && it.expected > 1) {
+          var vc = document.createElement("div"); vc.className = "volchips";
+          expectedVolList(it).forEach(function (v) {
+            var s = document.createElement("span");
+            if (it.vols.scanned[v]) { s.className = "badge ok"; s.textContent = v + "/" + it.vols.total + " ✓ bipado"; }
+            else if (it.vols.unidentified === 0) { s.className = "badge bad"; s.textContent = v + "/" + it.vols.total + " falta"; }
+            else { s.className = "badge neutral"; s.textContent = v + "/" + it.vols.total; }
+            vc.appendChild(s);
+          });
+          div.appendChild(vc);
+          var mt = missingText(it);
+          if (mt) {
+            var mp = document.createElement("div");
+            mp.className = "item-desc"; mp.style.marginTop = "6px"; mp.textContent = mt;
+            div.appendChild(mp);
+          }
+        }
+        if (it.avaria) {
+          var box = document.createElement("div");
+          box.innerHTML = avariaHtml(it, "item");
+          div.appendChild(box.firstChild);
+          if (it.avaria.photo) {
+            var img = document.createElement("img");
+            img.className = "thumb"; img.src = it.avaria.photo; img.alt = "Foto da avaria do item " + it.code;
+            img.style.marginTop = "8px";
+            div.appendChild(img);
+          }
+        }
+        return div;
+      }
+      function extraCard(ex) {
+        var div = document.createElement("div");
+        div.className = "item partial";
+        var top = document.createElement("div"); top.className = "item-top";
+        var left = document.createElement("div");
+        left.innerHTML = '<span class="code-chip"></span><div class="item-desc">Etiqueta bipado no armazém, mas não está no relatório de pendências.</div>';
+        left.querySelector(".code-chip").textContent = ex.code;
+        top.appendChild(left);
+        var badge = document.createElement("span");
+        badge.innerHTML = '<span class="badge info">Não consta</span>';
+        top.appendChild(badge);
+        div.appendChild(top);
+        var meta = document.createElement("div"); meta.className = "item-meta";
+        meta.innerHTML = '<span class="count">' + ex.count + "x bipada</span>";
+        meta.innerHTML += solBadge(ex);
+        var btn = document.createElement("button");
+        btn.className = "small"; btn.textContent = ex.avaria ? "Editar avaria" : "Registrar avaria";
+        btn.addEventListener("click", function () { openAvaria("extra", ex.code); });
+        meta.appendChild(btn);
+        div.appendChild(meta);
+        if (ex.avaria) {
+          var box = document.createElement("div");
+          box.innerHTML = avariaHtml(ex, "extra");
+          div.appendChild(box.firstChild);
+          if (ex.avaria.photo) {
+            var img = document.createElement("img");
+            img.className = "thumb"; img.src = ex.avaria.photo; img.alt = "Foto da avaria do item " + ex.code;
+            img.style.marginTop = "8px";
+            div.appendChild(img);
+          }
+        }
+        return div;
+      }
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      $("filters").addEventListener("click", function (e) {
+        var btn = e.target.closest("button[data-filter]");
+        if (!btn) return;
+        state.filter = btn.getAttribute("data-filter");
+        $("filters").querySelectorAll("button").forEach(function (b) {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
+        renderItems();
+      });
+
+      function renderMissingBox() {
+        var box = $("missingBox");
+        box.innerHTML = "";
+        if (!state.loaded) return;
+        var missing = [];
+        state.order.forEach(function (code) {
+          var it = state.items.get(code);
+          if (it.found < it.expected) missing.push(it);
+        });
+        if (!missing.length) {
+          box.innerHTML = '<p class="hint" style="margin-top:14px"><strong>Sem faltas:</strong> tudo que estava no relatório foi bipado.</p>';
+          return;
+        }
+        var h = document.createElement("div");
+        h.innerHTML = '<p style="margin:16px 0 4px"><strong>Faltando agora (' + missing.length + ' item(ns)):</strong></p>';
+        var ul = document.createElement("ul"); ul.className = "plain";
+        missing.forEach(function (it) {
+          var li = document.createElement("li");
+          var list = missingVolList(it);
+          if (list && list.length) {
+            li.textContent = it.code + " — falta(m) o(s) volume(s) " + list.map(function (v) { return v + "/" + it.vols.total; }).join(", ") + " (de " + it.expected + " esperado(s))" + (it.desc ? " · " + it.desc : "");
+          } else {
+            li.textContent = it.code + " — faltam " + (it.expected - it.found) + " de " + it.expected + (it.desc ? " · " + it.desc : "");
+          }
+          ul.appendChild(li);
+        });
+        h.appendChild(ul);
+        box.appendChild(h);
+      }
+
+      /* ============================== EXPORTAÇÃO CSV ============================== */
+      function csvCell(v) {
+        v = String(v == null ? "" : v);
+        return '"' + v.replace(/"/g, '""') + '"';
+      }
+      function downloadCsv(filename, rows) {
+        var text = "\ufeff" + rows.map(function (r) { return r.map(csvCell).join(";"); }).join("\r\n");
+        var blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+      }
+      function avariaText(t) {
+        if (!t.avaria) return "";
+        var parts = [];
+        if (t.avaria.types.length) parts.push(t.avaria.types.join(", "));
+        if (t.avaria.text) parts.push(t.avaria.text);
+        return parts.join(" — ");
+      }
+      function volsMissingCsv(it) {
+        if (it.found >= it.expected) return "";
+        var list = missingVolList(it);
+        if (list && list.length) return list.map(function (v) { return v + "/" + it.vols.total; }).join(", ");
+        return "Não identificado (faltam " + (it.expected - it.found) + ")";
+      }
+      function solStatus(t) {
+        if (!t.avaria) return "Sem avaria";
+        return hasSolution(t) ? "Solucionado" : "Aguardando solução";
+      }
+      $("btnCsvAll").addEventListener("click", function () {
+        if (!state.loaded) { showFeedback("warn", "Nada para exportar", "Carregue um relatório primeiro."); return; }
+        var rows = [["Codigo", "Descricao", "Esperado", "Bipado", "Faltando", "Volumes faltando", "Status", "Avaria", "Descricao da avaria", "Foto da avaria", "Solucao (minuta)", "Situacao da solucao"]];
+        state.order.forEach(function (code) {
+          var it = state.items.get(code);
+          var st = itemStatus(it);
+          rows.push([it.code, it.desc, it.expected, it.found, Math.max(0, it.expected - it.found), volsMissingCsv(it),
+            st === "found" ? "Bipado" : st === "partial" ? "Parcial" : "Faltando",
+            it.avaria ? "Sim" : "Não", avariaText(it), it.avaria && it.avaria.photo ? "Sim (foto salva na tela do inventário)" : "Não",
+            it.avaria ? (it.avaria.solution || "") : "", solStatus(it)]);
+        });
+        state.extraOrder.forEach(function (code) {
+          var ex = state.extras.get(code);
+          rows.push([ex.code, "Não consta no relatório", 0, ex.count, 0, "", "Não consta",
+            ex.avaria ? "Sim" : "Não", avariaText(ex), ex.avaria && ex.avaria.photo ? "Sim (foto salva na tela do inventário)" : "Não",
+            ex.avaria ? (ex.avaria.solution || "") : "", solStatus(ex)]);
+        });
+        downloadCsv("inventario-de-pendencia.csv", rows);
+      });
+      $("btnCsvMissing").addEventListener("click", function () {
+        if (!state.loaded) { showFeedback("warn", "Nada para exportar", "Carregue um relatório primeiro."); return; }
+        var rows = [["Codigo", "Descricao", "Esperado", "Bipado", "Faltando", "Volumes faltando"]];
+        var any = false;
+        state.order.forEach(function (code) {
+          var it = state.items.get(code);
+          if (it.found < it.expected) { any = true; rows.push([it.code, it.desc, it.expected, it.found, it.expected - it.found, volsMissingCsv(it)]); }
+        });
+        if (!any) { showFeedback("ok", "Sem faltas", "Tudo do relatório foi bipado — não há lista de faltas para baixar."); return; }
+        downloadCsv("faltas-inventario.csv", rows);
+      });
+
+      /* ============================== RESET ============================== */
+      // Toque duplo no próprio botão apaga tudo (diálogos do navegador não funcionam aqui).
+      function armTwoStep(btn, label, action) {
+        if (btn.dataset.armed === "1") {
+          btn.dataset.armed = ""; btn.textContent = label;
+          action();
+          return;
+        }
+        btn.dataset.armed = "1";
+        btn.textContent = "Tem certeza? Toque de novo para apagar tudo";
+        setTimeout(function () {
+          if (btn.dataset.armed === "1") { btn.dataset.armed = ""; btn.textContent = label; }
+        }, 4000);
+      }
+      function resetAll() {
+        state.loaded = false; state.fileName = ""; state.rawRows = []; state.headers = [];
+        state.items.clear(); state.order = []; state.extras.clear(); state.extraOrder = [];
+        $("mapArea").classList.add("hidden");
+        $("loadedInfo").classList.add("hidden");
+        $("feedback").className = "feedback";
+        renderAll();
+      }
+      $("btnReset").addEventListener("click", function () {
+        if (!state.loaded) { resetAll(); return; }
+        armTwoStep($("btnReset"), "Recomeçar inventário", resetAll);
+      });
+
+      renderAll();
+    </script>
+  </body>
+</html>
