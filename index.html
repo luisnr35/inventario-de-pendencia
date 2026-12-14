@@ -200,6 +200,19 @@
       .photo-prev { max-width: 100%; border-radius: 10px; margin-top: 10px; display: none; }
       .hidden { display: none !important; }
       .foot-note { color: var(--ink-2); font-size: .85rem; margin-top: 10px; }
+      .settings { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 16px; }
+      .settings .set-label { font-weight: 700; font-size: .9rem; color: var(--ink-2); }
+      .settings button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      .alarm-top {
+        background: var(--bad-soft); border: 2px solid var(--bad); color: var(--bad);
+        border-radius: 12px; padding: 14px 16px; font-weight: 700; margin-bottom: 16px;
+        animation: solpulse 1.6s ease-in-out infinite;
+      }
+      @media (prefers-reduced-motion: reduce) { .alarm-top { animation: none; } }
+      .alarm-top p { margin: 0 0 10px; }
+      .consult { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+      .consult h3 { margin: 0 0 4px; font-size: 1rem; }
+      #btnVoiceQuery.listening { background: var(--bad); border-color: var(--bad); color: #fff; }
       @media (max-width: 560px) {
         section.card { padding: 14px; }
         h1 { font-size: 1.35rem; }
@@ -209,7 +222,18 @@
   <body>
     <main>
       <h1>Inventário de Pendência</h1>
-      <p class="lede">Importe o relatório de pendências (planilha Excel ou CSV) e ele já ativa tudo sozinho; bipe as etiquetas das caixas no armazém e a ferramenta confronta os dois: o que foi encontrado, o que está faltando e o que apareceu a mais. Avaria é registrada com foto ou descrição, e cada problema pede a minuta da solução — com alarme enquanto estiver pendente. Se a etiqueta trouxer o número do volume (2/5, por exemplo), ele mostra exatamente qual volume falta, não só quantos. Tudo é processado no seu aparelho — nenhum dado sai daqui.</p>
+      <p class="lede">Importe o relatório de pendências (planilha Excel ou CSV) e ele já ativa tudo sozinho; bipe as etiquetas das caixas no armazém e a ferramenta confronta os dois: o que foi encontrado, o que está faltando e o que apareceu a mais. Avaria é registrada com foto ou descrição, e cada problema pede a minuta da solução — com alarme enquanto estiver pendente. Se a etiqueta trouxer o número do volume (2/5, por exemplo), ele mostra exatamente qual volume falta, não só quantos. Tem som de bip com vibração, voz falada anunciando cada bipagem e consulta por voz do CTE. O inventário fica salvo no aparelho: problema sem observação de solução continua em alarme toda vez que você abrir o aplicativo ou a planilha, até preencher a solução. Tudo é processado no seu aparelho — nenhum dado sai daqui.</p>
+
+      <div class="settings" aria-label="Som, vibração e voz">
+        <span class="set-label">Avisos:</span>
+        <button id="tglSound" aria-pressed="true">Som de bip: ligado</button>
+        <button id="tglVibrate" aria-pressed="true">Vibração: ligada</button>
+        <button id="tglVoice" aria-pressed="true">Voz falada: ligada</button>
+      </div>
+      <div class="alarm-top hidden" id="alarmTop" role="alert">
+        <p id="alarmTopText"></p>
+        <button class="danger" id="btnSeeNoSol">Ver pendências sem solução</button>
+      </div>
 
       <!-- 1. IMPORTAR -->
       <section class="card" id="sec-import">
@@ -269,6 +293,16 @@
         <input type="file" id="photoScanInput" accept="image/*" capture="environment" class="hidden" />
         <p class="hint" style="margin-top:10px"><strong>Bipar por foto</strong> funciona mesmo quando a câmera do Chrome está bloqueada: ele abre o aplicativo de câmera do celular para você fotografar a etiqueta, e o código de barras é lido da foto aqui no aparelho mesmo — sem usar a câmera do navegador e sem enviar a foto para lugar nenhum. Se a etiqueta trouxer o número do volume (2/5), ele identifica o volume do mesmo jeito que na câmera ao vivo.</p>
         <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+        <div class="consult">
+          <h3>Consultar um CTE</h3>
+          <p class="hint">Toque em <strong>Perguntar por voz</strong> e fale o número, por exemplo “CTE 700103”. O sistema responde falando e na tela se está completo, se tem falta ou avaria, ou se não está no relatório. Em lugar barulhento, digite o número no campo.</p>
+          <div class="scanrow">
+            <input type="text" id="consultInput" placeholder="Número do CTE…" autocomplete="off" inputmode="numeric" />
+            <button id="btnConsultTyped">Consultar</button>
+            <button class="primary" id="btnVoiceQuery">Perguntar por voz</button>
+          </div>
+          <div class="feedback" id="consultResult" role="status" aria-live="polite"></div>
+        </div>
       </section>
 
       <!-- 3. RESUMO -->
@@ -354,8 +388,8 @@
         <input type="file" id="avPhotoInput" accept="image/*" capture="environment" class="hidden" />
         <img class="photo-prev" id="avPhotoPrev" alt="Foto da avaria registrada" />
         <label class="lbl" for="avSolution" style="margin-top:14px">Solução do problema (minuta)</label>
-        <textarea id="avSolution" placeholder="Descreva a solução ou a minuta dela. Ex.: caixa substituída e mercadoria reembalada; avaria lançada no sistema e foto enviada ao remetente; aguardando coleta da transportadora…"></textarea>
-        <p class="hint" style="margin-bottom:0">Enquanto a solução não for descrita, o item fica com alarme de “aguardando solução” no resumo e na lista.</p>
+        <textarea id="avSolution" placeholder="Descreva a solução ou a minuta dela. Ex.: veio o volume faltante deste CTE pela minuta; caixa substituída e mercadoria reembalada; avaria lançada no sistema…"></textarea>
+        <p class="hint" style="margin-bottom:0">Enquanto a solução não for descrita, o problema fica em alarme: o aplicativo avisa toda vez que abrir ou carregar a planilha. O alarme só para quando a solução for preenchida aqui (ou quando o volume faltante for bipado e o item completar).</p>
         <div class="sheet-actions">
           <button class="ghost" id="btnAvCancel">Cancelar</button>
           <button class="danger hidden" id="btnAvDelete">Excluir avaria</button>
@@ -421,29 +455,258 @@
         if (list && list.length > 1) return "Faltam os volumes " + list.map(function (v) { return v + "/" + it.vols.total; }).join(", ") + ".";
         return "Faltam " + miss + " volume(s), mas alguma etiqueta bipada não traz o número do volume — não dá pra dizer qual é.";
       }
+      function speakMissing(it) {
+        var t = missingText(it);
+        return t.replace(/(\d+)\/(\d+)/g, "$1 de $2");
+      }
       function syncVols(it) {
         if (it.vols && it.vols.expectedSet) { it.vols = null; return; } // linha simples misturada: volta a contar
         if (!it.vols && it.expected > 1) it.vols = { total: it.expected, scanned: {}, expectedSet: null, unidentified: 0 };
         else if (it.vols) it.vols.total = it.expected;
       }
 
-      /* ============================== ÁUDIO (bipes) ============================== */
+      /* ================== PREFERÊNCIAS, BIP, VIBRAÇÃO E VOZ ================== */
+      var PREFS_KEY = "inventarioPendenciaPrefsV1";
+      var STATE_KEY = "inventarioPendenciaStateV1";
+      var prefs = { sound: true, vibrate: true, voice: true };
+      try {
+        var savedPrefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+        if (savedPrefs) {
+          prefs.sound = savedPrefs.sound !== false;
+          prefs.vibrate = savedPrefs.vibrate !== false;
+          prefs.voice = savedPrefs.voice !== false;
+        }
+      } catch (e) { /* sem armazenamento: usa o padrão */ }
+      function savePrefs() {
+        try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+      }
+      function renderPrefs() {
+        var bs = $("tglSound"), bv = $("tglVibrate"), bz = $("tglVoice");
+        bs.setAttribute("aria-pressed", prefs.sound ? "true" : "false");
+        bs.textContent = "Som de bip: " + (prefs.sound ? "ligado" : "desligado");
+        bv.setAttribute("aria-pressed", prefs.vibrate ? "true" : "false");
+        bv.textContent = "Vibração: " + (prefs.vibrate ? "ligada" : "desligada");
+        bz.setAttribute("aria-pressed", prefs.voice ? "true" : "false");
+        bz.textContent = "Voz falada: " + (prefs.voice ? "ligada" : "desligada");
+      }
+      $("tglSound").addEventListener("click", function () {
+        prefs.sound = !prefs.sound; savePrefs(); renderPrefs();
+        if (prefs.sound) beepOk();
+      });
+      $("tglVibrate").addEventListener("click", function () {
+        prefs.vibrate = !prefs.vibrate; savePrefs(); renderPrefs();
+        if (prefs.vibrate) vibrate(60);
+      });
+      $("tglVoice").addEventListener("click", function () {
+        prefs.voice = !prefs.voice; savePrefs(); renderPrefs();
+        if (prefs.voice) speak("Voz falada ligada.", true);
+        else stopSpeaking();
+      });
+      $("btnSeeNoSol").addEventListener("click", function () {
+        state.filter = "nosol";
+        $("filters").querySelectorAll("button").forEach(function (b) {
+          b.setAttribute("aria-pressed", b.getAttribute("data-filter") === "nosol" ? "true" : "false");
+        });
+        renderItems();
+        $("sec-items").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      /* Ponte nativa do aplicativo Android instalado: dentro da WebView o
+         Web Audio e o speechSynthesis podem ficar mudos mesmo com tudo
+         ligado e volume alto, então, havendo a ponte, o bip e a voz saem
+         pelo som nativo do aparelho. No navegador (sem ponte), continua
+         Web Audio + speechSynthesis pt-BR. */
+      function hasNativeBeep() {
+        return !!(window.AndroidBridge && typeof window.AndroidBridge.beep === "function");
+      }
+      function hasNativeSpeak() {
+        return !!(window.AndroidBridge && typeof window.AndroidBridge.speak === "function");
+      }
+      function nativeBeep(ok) {
+        if (!hasNativeBeep()) return false;
+        try { window.AndroidBridge.beep(ok); return true; }
+        catch (e) { return false; }
+      }
+
       var audioCtx = null;
-      function beep(freq, dur) {
+      // Destrava o AudioContext dentro do gesto do usuário (toque/tecla):
+      // contexto criado ou retomado fora de gesto fica "suspended" e mudo.
+      function unlockAudio() {
+        if (!prefs.sound || hasNativeBeep()) return;
         try {
           if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          if (audioCtx.state === "suspended") audioCtx.resume();
-          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-          o.type = "sine"; o.frequency.value = freq;
-          g.gain.setValueAtTime(0.15, audioCtx.currentTime);
-          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-          o.connect(g); g.connect(audioCtx.destination);
-          o.start(); o.stop(audioCtx.currentTime + dur);
+          if (audioCtx.state === "suspended") {
+            var p = audioCtx.resume();
+            if (p && p.catch) p.catch(function () {});
+          }
+        } catch (e) { /* sem Web Audio neste aparelho */ }
+      }
+      ["pointerdown", "touchend", "click", "keydown"].forEach(function (ev) {
+        document.addEventListener(ev, unlockAudio, { passive: true });
+      });
+      function scheduleTone(freq, dur, delay) {
+        var t0 = audioCtx.currentTime + (delay || 0);
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.22, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t0); o.stop(t0 + dur);
+      }
+      function tone(freq, dur, delay) {
+        // Só é chamada sem ponte nativa, ou se a ponte falhar ao bipar.
+        if (!prefs.sound) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") {
+            // Só agenda o som depois que o contexto retomar, senão ele
+            // nasce e morre suspenso, sem sair som nenhum.
+            var p = audioCtx.resume();
+            if (p && p.then) {
+              p.then(function () { try { scheduleTone(freq, dur, delay); } catch (e) {} })
+               .catch(function () {});
+              return;
+            }
+          }
+          scheduleTone(freq, dur, delay);
         } catch (e) { /* sem áudio, segue o jogo */ }
       }
-      function beepOk() { beep(1180, 0.12); }
-      function beepErr() { beep(220, 0.25); }
-      function beepWarn() { beep(620, 0.15); setTimeout(function () { beep(620, 0.15); }, 180); }
+      function vibrate(pattern) {
+        if (!prefs.vibrate) return;
+        try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+      }
+      // Acerto: bip curto agudo + vibração curta. Erro: som grave duplo + vibração longa.
+      // Com a ponte nativa, AndroidBridge.beep(true/false) substitui o oscilador.
+      function beepOk() {
+        if (prefs.sound && !nativeBeep(true)) tone(1568, 0.1, 0);
+        vibrate(45);
+      }
+      function beepErr() {
+        if (prefs.sound && !nativeBeep(false)) { tone(220, 0.18, 0); tone(220, 0.22, 0.24); }
+        vibrate([140, 70, 200]);
+      }
+      function beepWarn() { beepErr(); }
+
+      /* Voz falada (pt-BR). Cancela a fala anterior para não falar por cima.
+         Com a ponte nativa, o anúncio vai para AndroidBridge.speak(texto) e
+         o cancelamento para AndroidBridge.stopSpeaking(); sem ponte, usa o
+         speechSynthesis do navegador como antes. */
+      function stopSpeaking() {
+        if (hasNativeSpeak()) {
+          try {
+            if (typeof window.AndroidBridge.stopSpeaking === "function") {
+              window.AndroidBridge.stopSpeaking();
+            }
+          } catch (e) { /* ponte sem parada de voz */ }
+          return;
+        }
+        if ("speechSynthesis" in window) {
+          try { speechSynthesis.cancel(); } catch (e) {}
+        }
+      }
+      function speak(text, force, onStart) {
+        if (!text || (!prefs.voice && !force)) return;
+        if (hasNativeSpeak()) {
+          try {
+            stopSpeaking();
+            window.AndroidBridge.speak(text);
+            if (onStart) onStart();
+            return;
+          } catch (e) { /* ponte falhou: tenta a voz do navegador abaixo */ }
+        }
+        if (!("speechSynthesis" in window)) return;
+        try {
+          speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(text);
+          u.lang = "pt-BR"; u.rate = 1.02;
+          if (onStart) u.onstart = onStart;
+          var voices = speechSynthesis.getVoices() || [];
+          for (var i = 0; i < voices.length; i++) {
+            if (/^pt[-_]BR/i.test(voices[i].lang)) { u.voice = voices[i]; break; }
+          }
+          speechSynthesis.speak(u);
+        } catch (e) { /* sem voz neste aparelho */ }
+      }
+      if (!hasNativeSpeak() && "speechSynthesis" in window) {
+        // Alguns aparelhos só carregam a lista de vozes depois; aquece a lista.
+        try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function () { speechSynthesis.getVoices(); }; } catch (e) {}
+      }
+
+      function announceOnOpen(text) {
+        if (!prefs.voice || !text) return;
+        var started = false;
+        speak(text, false, function () { started = true; });
+        setTimeout(function () {
+          if (started) return;
+          var once = function () {
+            document.removeEventListener("pointerdown", once);
+            speak(text);
+          };
+          document.addEventListener("pointerdown", once);
+        }, 900);
+      }
+
+      /* ===== Persistência no aparelho: inventário + soluções + alarme ===== */
+      function serializeState(withPhotos, withRaw) {
+        function serItem(it) {
+          var av = null;
+          if (it.avaria) av = { types: it.avaria.types, text: it.avaria.text,
+            photo: withPhotos ? it.avaria.photo : null, solution: it.avaria.solution || "" };
+          return { code: it.code, desc: it.desc || "", expected: it.expected, found: it.found,
+            avaria: av, solution: it.solution || "", vols: it.vols || null };
+        }
+        function serExtra(ex) {
+          var av = null;
+          if (ex.avaria) av = { types: ex.avaria.types, text: ex.avaria.text,
+            photo: withPhotos ? ex.avaria.photo : null, solution: ex.avaria.solution || "" };
+          return { code: ex.code, count: ex.count, avaria: av, solution: ex.solution || "" };
+        }
+        return JSON.stringify({
+          v: 1, loaded: state.loaded, fileName: state.fileName,
+          headers: withRaw ? state.headers : [], rawRows: withRaw ? state.rawRows : [],
+          order: state.order, items: state.order.map(function (c) { return serItem(state.items.get(c)); }),
+          extraOrder: state.extraOrder,
+          extras: state.extraOrder.map(function (c) { return serExtra(state.extras.get(c)); })
+        });
+      }
+      function saveState() {
+        if (!state.loaded) return;
+        // Tenta completo; se estourar o limite, guarda sem fotos; depois sem a planilha bruta.
+        var attempts = [[true, true], [false, true], [false, false]];
+        for (var i = 0; i < attempts.length; i++) {
+          try { localStorage.setItem(STATE_KEY, serializeState(attempts[i][0], attempts[i][1])); return; }
+          catch (e) { /* tenta a versão menor */ }
+        }
+      }
+      function clearSavedState() { try { localStorage.removeItem(STATE_KEY); } catch (e) {} }
+      function restoreState() {
+        var data = null;
+        try { data = JSON.parse(localStorage.getItem(STATE_KEY) || "null"); } catch (e) { data = null; }
+        if (!data || !data.loaded || !data.items || !data.items.length) return false;
+        state.loaded = true;
+        state.fileName = data.fileName || "";
+        state.headers = data.headers || [];
+        state.rawRows = data.rawRows || [];
+        state.items.clear(); state.order = [];
+        data.items.forEach(function (it) {
+          if (!it || !it.code) return;
+          state.items.set(it.code, { code: it.code, desc: it.desc || "", expected: it.expected || 1,
+            found: it.found || 0, avaria: it.avaria || null, solution: it.solution || "", vols: it.vols || null });
+          state.order.push(it.code);
+        });
+        state.extras.clear(); state.extraOrder = [];
+        (data.extras || []).forEach(function (ex) {
+          if (!ex || !ex.code) return;
+          state.extras.set(ex.code, { code: ex.code, count: ex.count || 1, avaria: ex.avaria || null, solution: ex.solution || "" });
+          state.extraOrder.push(ex.code);
+        });
+        if (!state.items.size) { state.loaded = false; return false; }
+        $("loadedInfo").classList.remove("hidden");
+        $("loadedBadge").textContent = "Inventário restaurado do aparelho: " + state.items.size +
+          " item(ns), " + totalExpected() + " unidade(s) esperada(s)" +
+          (state.fileName ? " · " + state.fileName : "");
+        return true;
+      }
 
       /* ============================== IMPORTAÇÃO ============================== */
       var drop = $("drop"), fileInput = $("fileInput");
@@ -585,7 +848,7 @@
             // agrupa os volumes no mesmo item pra saber exatamente qual falta.
             var vit = state.items.get(pv.base);
             if (!vit) {
-              vit = { code: pv.base, desc: "", expected: 0, found: 0, avaria: null, vols: null };
+              vit = { code: pv.base, desc: "", expected: 0, found: 0, avaria: null, solution: "", vols: null };
               state.items.set(pv.base, vit);
               state.order.push(pv.base);
             }
@@ -602,7 +865,7 @@
             if (!it.desc && desc) it.desc = desc;
             syncVols(it);
           } else {
-            var nit = { code: code, desc: desc, expected: qty, found: 0, avaria: null, vols: null };
+            var nit = { code: code, desc: desc, expected: qty, found: 0, avaria: null, solution: "", vols: null };
             state.items.set(code, nit);
             state.order.push(code);
             syncVols(nit);
@@ -620,6 +883,9 @@
         showFeedback("ok", auto ? "Planilha recebida — configurações ativadas" : "Relatório carregado",
           "Colunas detectadas e confronto pronto: " + state.items.size + " item(ns), " + total + " unidade(s) esperada(s). Pode começar a bipar as caixas na etapa 2.");
         renderAll();
+        var noSolNow = countNoSolution();
+        speak("Planilha carregada. " + state.items.size + " itens, " + total + " unidades esperadas." +
+          (noSolNow > 0 ? " Atenção: " + noSolNow + " pendência(s) aguardando solução." : " Pode começar a bipar."));
         $("scanInput").focus();
         return true;
       }
@@ -674,6 +940,7 @@
         if (!state.loaded) {
           beepErr();
           showFeedback("bad", "Nenhum relatório carregado", "Importe a planilha na etapa 1 antes de bipar — sem relatório não há com o que confrontar.");
+          speak("Nenhum relatório carregado. Importe a planilha antes de bipar.");
           return;
         }
         var m = matchScan(code);
@@ -686,10 +953,12 @@
           if (m.vol !== null && item.vols && m.total === item.vols.total) {
             if (item.vols.expectedSet && !item.vols.expectedSet[m.vol]) {
               beepWarn();
+              speak("Atenção. Volume " + m.vol + " de " + m.total + " não consta neste item, C T E " + item.code + ".");
               showFeedback("warn", "Volume " + m.vol + "/" + m.total + " não consta neste item: " + item.code,
                 "O relatório lista outros volumes deste item, então este não entra na contagem do esperado." + (item.desc ? " " + item.desc : ""), item);
             } else if (item.vols.scanned[m.vol]) {
               beepWarn();
+              speak("Volume " + m.vol + " de " + item.vols.total + " já bipado. Não contei de novo. " + speakMissing(item));
               showFeedback("warn", "Volume " + m.vol + "/" + item.vols.total + " já bipado: " + item.code,
                 "Essa mesma etiqueta já foi lida neste inventário, então não contei de novo. " + missingText(item) + (item.desc ? " " + item.desc : ""), item);
             } else {
@@ -697,10 +966,12 @@
               item.found++;
               if (item.found >= item.expected) {
                 beepOk();
+                speak("Volume " + m.vol + " de " + item.vols.total + " registrado. C T E " + item.code + " completo, todos os volumes bipados.");
                 showFeedback("ok", "Completo: " + item.code,
                   "Todos os " + item.expected + " volumes foram bipados — o último foi o " + m.vol + "/" + item.vols.total + "." + (item.desc ? " " + item.desc : ""), item);
               } else {
                 beepOk();
+                speak("Volume " + m.vol + " de " + item.vols.total + " registrado. " + speakMissing(item));
                 showFeedback("ok", "Bipado o volume " + m.vol + "/" + item.vols.total + ": " + item.code,
                   missingText(item) + (item.desc ? " " + item.desc : ""), item);
               }
@@ -712,25 +983,29 @@
           if (item.vols) item.vols.unidentified++;
           if (item.found > item.expected) {
             beepWarn();
+            speak("Atenção. Bipado a mais no C T E " + item.code + ". Esse item já estava completo.");
             showFeedback("warn", "Bipado a mais: " + item.code,
               "Esse item já estava completo (" + item.expected + " de " + item.expected + "). Esta leitura ficou registrada como excedente (" + item.found + " bipadas no total)." + (item.desc ? " " + item.desc : ""),
               item);
           } else if (item.found === item.expected) {
             beepOk();
+            speak("C T E " + item.code + " completo. Todas as unidades bipadas.");
             showFeedback("ok", "Completo: " + item.code,
               "Todas as " + item.expected + " unidade(s) foram bipadas." + (item.desc ? " " + item.desc : ""), item);
           } else {
             beepOk();
+            speak("Bipado. C T E " + item.code + ", " + item.found + " de " + item.expected + ". " + speakMissing(item));
             showFeedback("ok", "Bipado: " + item.code,
               "Registrado " + item.found + " de " + item.expected + " unidade(s). " + missingText(item) + (item.desc ? " " + item.desc : ""), item);
           }
         } else {
           var ex = state.extras.get(code);
           if (ex) { ex.count++; } else {
-            ex = { code: code, count: 1, avaria: null };
+            ex = { code: code, count: 1, avaria: null, solution: "" };
             state.extras.set(code, ex); state.extraOrder.push(code);
           }
           beepErr();
+          speak("Atenção. Etiqueta " + code + " não consta no relatório. Separe a caixa.");
           showFeedback("bad", "Não consta no relatório: " + code,
             "Essa etiqueta não está no relatório de pendências. Ficou registrada na lista de itens que não constam (bipada " + ex.count + "x). Separe a caixa e avise o responsável.", null);
         }
@@ -861,6 +1136,7 @@
             processScan(code, "foto");
           } else {
             beepErr();
+            speak("Não achei código de barras nessa foto. Tire outra foto de mais perto.");
             showFeedback("bad", "Não achei código de barras nessa foto",
               "Tire outra foto de mais perto, com boa luz, a etiqueta bem no centro e sem tremer. Se mesmo assim não ler, digite o código no campo acima.");
           }
@@ -980,8 +1256,30 @@
       function getTarget(kind, code) {
         return kind === "item" ? state.items.get(code) : state.extras.get(code);
       }
-      function hasSolution(t) {
-        return !!(t && t.avaria && t.avaria.solution && t.avaria.solution.trim() !== "");
+      function getSolution(t) {
+        if (!t) return "";
+        if (t.solution && t.solution.trim() !== "") return t.solution.trim();
+        if (t.avaria && t.avaria.solution) return t.avaria.solution.trim();
+        return "";
+      }
+      function hasSolution(t) { return getSolution(t) !== ""; }
+      // Problema em alarme: avaria sem solução, item com volume faltando sem
+      // observação de solução, ou etiqueta fora do relatório sem solução.
+      // Sai do alarme ao preencher a solução ou ao completar os volumes bipando.
+      function itemNoSolution(it) {
+        return !hasSolution(it) && (!!it.avaria || it.found < it.expected);
+      }
+      function extraNoSolution(ex) { return !hasSolution(ex); }
+      function countNoSolution() {
+        var n = 0;
+        state.items.forEach(function (i) { if (itemNoSolution(i)) n++; });
+        state.extras.forEach(function (e) { if (extraNoSolution(e)) n++; });
+        return n;
+      }
+      function alarmText(n) {
+        return "ALARME: " + n + " pendência(s) aguardando solução. " +
+          "Preencha a observação de solução de cada uma (ex.: “veio o volume faltante deste CTE pela minuta”) " +
+          "para o aviso parar. Enquanto não preencher, ele volta toda vez que abrir o aplicativo ou a planilha.";
       }
       function openAvaria(kind, code) {
         state.avTarget = { kind: kind, code: code };
@@ -993,8 +1291,8 @@
           b.setAttribute("aria-pressed", av && av.types.indexOf(b.getAttribute("data-t")) !== -1 ? "true" : "false");
         });
         $("avText").value = av ? av.text : "";
-        $("avSolution").value = av ? (av.solution || "") : "";
-        $("avAlarm").classList.toggle("hidden", !(av && !hasSolution(t)));
+        $("avSolution").value = getSolution(t);
+        $("avAlarm").classList.toggle("hidden", !(t && !hasSolution(t) && (av || kind === "extra" || t.found < t.expected)));
         state.avPhotoData = av ? av.photo : null;
         showAvPhoto();
         $("btnAvDelete").classList.toggle("hidden", !av);
@@ -1020,9 +1318,196 @@
           return;
         }
         var t = getTarget(state.avTarget.kind, state.avTarget.code);
-        if (t) t.avaria = { types: types, text: text, photo: state.avPhotoData, solution: solution };
-        beepWarn();
+        if (t) {
+          t.solution = solution;
+          if (types.length || text || state.avPhotoData) {
+            t.avaria = { types: types, text: text, photo: state.avPhotoData, solution: solution };
+          } else if (t.avaria) {
+            t.avaria.solution = solution;
+          }
+        }
+        if (solution) beepOk(); else beepWarn();
+        speak(solution ? "Solução registrada para o item " + state.avTarget.code + "." :
+          "Problema salvo sem solução. O alarme continua até preencher a observação de solução.");
         closeAvaria(); renderAll();
+      });
+
+      /* ==================== CONSULTA POR VOZ DO CTE ==================== */
+      // Extrai o numero falado: "CTE 700103", "700 103" ou digitos por extenso.
+      function extractSpokenNumber(text) {
+        var t = norm(text);
+        var groups = t.match(/\d+/g);
+        if (groups && groups.length) return groups.join("");
+        var words = { zero: "0", um: "1", uma: "1", dois: "2", duas: "2", tres: "3",
+          quatro: "4", cinco: "5", seis: "6", sete: "7", oito: "8", nove: "9" };
+        var out = "";
+        t.split(/[^a-z]+/).forEach(function (w) { if (words[w] != null) out += words[w]; });
+        return out;
+      }
+      function consultAnswer(num) {
+        if (!state.loaded) {
+          return { kind: "bad", title: "Nenhum relatório carregado",
+            text: "Importe a planilha na etapa 1 primeiro; sem relatório não dá para consultar o CTE " + num + ".",
+            speech: "Nenhum relatório carregado. Importe a planilha primeiro." };
+        }
+        var item = state.items.get(num) || null;
+        if (!item) {
+          var m = matchScan(num);
+          if (m) item = m.item;
+        }
+        if (!item && num.length >= 3) {
+          var suffix = [];
+          state.items.forEach(function (it) {
+            if (it.code.length > num.length && it.code.slice(-num.length) === num) suffix.push(it);
+          });
+          if (suffix.length === 1) item = suffix[0];
+          else if (suffix.length > 1) {
+            return { kind: "warn", title: "Mais de um item termina em " + num,
+              text: "Achei " + suffix.length + " itens terminando com esse número: " +
+                suffix.map(function (i) { return i.code; }).join(", ") + ". Fale ou digite o número completo.",
+              speech: "Achei mais de um item terminando em " + num + ". Fale o número completo." };
+          }
+        }
+        if (!item) {
+          var ex = state.extras.get(num);
+          if (ex) {
+            var exSol = hasSolution(ex);
+            return { kind: "warn", title: "CTE " + num + ": não consta no relatório",
+              text: "Essa etiqueta foi bipada no armazém (" + ex.count + "x), mas não está no relatório de pendências." +
+                (ex.avaria ? " Tem avaria registrada." : "") +
+                (exSol ? " Solução registrada: " + getSolution(ex) : " Ainda está aguardando observação de solução."),
+              speech: "C T E " + num + " não consta no relatório. Foi bipado no armazém" +
+                (ex.avaria ? ", tem avaria registrada" : "") +
+                (exSol ? " e já tem solução registrada." : " e está aguardando solução.") };
+          }
+          return { kind: "bad", title: "CTE " + num + ": não está no relatório",
+            text: "Não achei esse número no inventário carregado" +
+              (state.fileName ? " (" + state.fileName + ")" : "") + ". Confira o número e tente de novo.",
+            speech: "C T E " + num + " não está no relatório." };
+        }
+        var missing = item.expected - item.found;
+        var parts = [], speechParts = [];
+        if (missing <= 0) {
+          parts.push("Está completo: " + item.found + " de " + item.expected + " volume(s) bipado(s).");
+          speechParts.push("está completo, todos os " + item.expected + " volumes bipados");
+        } else if (item.found === 0) {
+          parts.push("Tem falta: nenhum volume bipado ainda, faltam " + missing + " de " + item.expected + ". " + missingText(item));
+          speechParts.push("tem falta, nenhum volume bipado ainda, faltam " + missing + " de " + item.expected + ". " + speakMissing(item));
+        } else {
+          parts.push("Tem falta: bipado(s) " + item.found + " de " + item.expected + ", faltam " + missing + ". " + missingText(item));
+          speechParts.push("tem falta, bipados " + item.found + " de " + item.expected + ", faltam " + missing + ". " + speakMissing(item));
+        }
+        if (item.avaria) {
+          parts.push("Tem avaria registrada" + (avariaText(item) ? ": " + avariaText(item) : "") + ".");
+          speechParts.push("Tem avaria registrada.");
+        }
+        if (hasSolution(item)) {
+          parts.push("Solução registrada: " + getSolution(item));
+          speechParts.push("Já tem solução registrada.");
+        } else if (itemNoSolution(item)) {
+          parts.push("Está aguardando observação de solução — o alarme continua até preencher.");
+          speechParts.push("Está aguardando observação de solução.");
+        }
+        if (item.desc) parts.push(item.desc);
+        return { kind: missing <= 0 && !item.avaria ? "ok" : "warn",
+          title: "CTE " + item.code + (missing <= 0 ? ": completo" : ": tem falta") + (item.avaria ? " e avaria" : ""),
+          text: parts.join(" "),
+          speech: "C T E " + item.code + ", " + speechParts.join(" ") };
+      }
+      function showConsult(num) {
+        var box = $("consultResult");
+        if (!num) {
+          box.className = "feedback show warn";
+          box.innerHTML = "";
+          var b0 = document.createElement("div"); b0.className = "big"; b0.textContent = "Não entendi o número";
+          var p0 = document.createElement("p");
+          p0.textContent = "Fale só o número do CTE, por exemplo “CTE 700103”, ou digite o número no campo acima.";
+          box.appendChild(b0); box.appendChild(p0);
+          speak("Não entendi o número. Fale o número do C T E ou digite no campo.", true);
+          return;
+        }
+        var ans = consultAnswer(num);
+        box.className = "feedback show " + ans.kind;
+        box.innerHTML = "";
+        var b = document.createElement("div"); b.className = "big"; b.textContent = ans.title;
+        var pp = document.createElement("p"); pp.textContent = ans.text;
+        box.appendChild(b); box.appendChild(pp);
+        speak(ans.speech, true);
+      }
+      $("btnConsultTyped").addEventListener("click", function () {
+        showConsult(extractSpokenNumber($("consultInput").value) || cleanCode($("consultInput").value));
+      });
+      $("consultInput").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); $("btnConsultTyped").click(); }
+      });
+
+      var voiceListening = false;
+      function setVoiceBtn(listening, label) {
+        voiceListening = listening;
+        var btn = $("btnVoiceQuery");
+        btn.classList.toggle("listening", listening);
+        btn.textContent = label || (listening ? "Ouvindo… fale o número" : "Perguntar por voz");
+      }
+      // Ponte nativa do aplicativo Android: ele chama esta funcao com o texto
+      // reconhecido (string vazia em cancelamento ou erro).
+      window.onVoiceQueryResult = function (text) {
+        setVoiceBtn(false);
+        var heard = String(text == null ? "" : text).trim();
+        if (!heard) {
+          var box = $("consultResult");
+          box.className = "feedback show warn";
+          box.innerHTML = "";
+          var b = document.createElement("div"); b.className = "big"; b.textContent = "Não ouvi nada";
+          var pp = document.createElement("p");
+          pp.textContent = "A consulta por voz foi cancelada ou não entendeu. Toque em Perguntar por voz e fale o número, ou digite o número no campo.";
+          box.appendChild(b); box.appendChild(pp);
+          return;
+        }
+        $("consultInput").value = extractSpokenNumber(heard) || heard;
+        showConsult(extractSpokenNumber(heard));
+      };
+      $("btnVoiceQuery").addEventListener("click", function () {
+        if (voiceListening) return;
+        // 1) Aplicativo Android instalado: reconhecimento nativo pela ponte.
+        if (window.AndroidBridge && typeof window.AndroidBridge.startVoiceQuery === "function") {
+          setVoiceBtn(true);
+          try { window.AndroidBridge.startVoiceQuery(); }
+          catch (e) { setVoiceBtn(false); window.onVoiceQueryResult(""); }
+          return;
+        }
+        // 2) Navegador com reconhecimento de voz (Chrome).
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SR) {
+          var rec;
+          try { rec = new SR(); } catch (e) { rec = null; }
+          if (rec) {
+            rec.lang = "pt-BR"; rec.interimResults = false; rec.maxAlternatives = 3;
+            setVoiceBtn(true);
+            rec.onresult = function (ev) {
+              var best = "";
+              for (var i = 0; i < ev.results[0].length; i++) {
+                var alt = ev.results[0][i].transcript;
+                if (extractSpokenNumber(alt)) { best = alt; break; }
+                if (!best) best = alt;
+              }
+              window.onVoiceQueryResult(best);
+            };
+            rec.onerror = function () { window.onVoiceQueryResult(""); };
+            rec.onend = function () { if (voiceListening) setVoiceBtn(false); };
+            try { rec.start(); } catch (e) { window.onVoiceQueryResult(""); }
+            return;
+          }
+        }
+        // 3) Sem reconhecimento neste aparelho: orienta a digitar.
+        var box = $("consultResult");
+        box.className = "feedback show warn";
+        box.innerHTML = "";
+        var b = document.createElement("div"); b.className = "big";
+        b.textContent = "Reconhecimento de voz indisponível aqui";
+        var pp = document.createElement("p");
+        pp.textContent = "Neste navegador/aparelho não há como ouvir a pergunta. Digite o número do CTE no campo acima e toque em Consultar — a resposta sai falando e na tela do mesmo jeito.";
+        box.appendChild(b); box.appendChild(pp);
+        $("consultInput").focus();
       });
 
       /* ============================== RENDER ============================== */
@@ -1031,16 +1516,17 @@
         if (it.found < it.expected) return "partial";
         return "found";
       }
-      function renderAll() { renderStats(); renderItems(); renderMissingBox(); }
+      function renderAll() { renderStats(); renderItems(); renderMissingBox(); saveState(); }
 
       function renderStats() {
         var exp = totalExpected(), fnd = totalFound();
         var missing = exp - fnd;
         var extraUnits = 0; state.extras.forEach(function (e) { extraUnits += e.count; });
         var overUnits = 0; state.items.forEach(function (i) { if (i.found > i.expected) overUnits += i.found - i.expected; });
-        var dmg = 0, noSol = 0;
-        state.items.forEach(function (i) { if (i.avaria) { dmg++; if (!hasSolution(i)) noSol++; } });
-        state.extras.forEach(function (e) { if (e.avaria) { dmg++; if (!hasSolution(e)) noSol++; } });
+        var dmg = 0;
+        state.items.forEach(function (i) { if (i.avaria) dmg++; });
+        state.extras.forEach(function (e) { if (e.avaria) dmg++; });
+        var noSol = state.loaded ? countNoSolution() : 0;
         $("stExpected").textContent = exp;
         $("stFound").textContent = fnd;
         $("stMissing").textContent = missing;
@@ -1049,11 +1535,14 @@
         $("stNoSol").textContent = noSol;
         var banner = $("solBanner");
         if (noSol > 0) {
-          banner.textContent = "ALARME: " + noSol + " problema(s) com avaria aguardando solução. Abra o item na etapa 4 e descreva a minuta da solução para baixar o alarme.";
+          banner.textContent = alarmText(noSol);
           banner.classList.remove("hidden");
+          $("alarmTopText").textContent = alarmText(noSol);
+          $("alarmTop").classList.remove("hidden");
         } else {
           banner.textContent = "";
           banner.classList.add("hidden");
+          $("alarmTop").classList.add("hidden");
         }
         var pct = exp ? Math.round((fnd / exp) * 100) : 0;
         $("progBar").style.width = pct + "%";
@@ -1078,7 +1567,7 @@
           if (f === "missing" && st !== "missing" && st !== "partial") return;
           if (f === "found" && st !== "found") return;
           if (f === "damage" && !it.avaria) return;
-          if (f === "nosol" && !(it.avaria && !hasSolution(it))) return;
+          if (f === "nosol" && !itemNoSolution(it)) return;
           if (f === "extra") return;
           shown++;
           list.appendChild(itemCard(it, st));
@@ -1092,7 +1581,7 @@
         if (f === "damage" || f === "nosol") {
           state.extraOrder.forEach(function (code) {
             var ex = state.extras.get(code);
-            if (ex.avaria && (f === "damage" || !hasSolution(ex))) { shown++; list.appendChild(extraCard(ex)); }
+            if ((f === "damage" && ex.avaria) || (f === "nosol" && extraNoSolution(ex))) { shown++; list.appendChild(extraCard(ex)); }
           });
         }
         if (!shown) list.innerHTML = '<p class="empty">Nenhum item neste filtro.</p>';
@@ -1111,16 +1600,19 @@
         if (t.avaria.text) parts.push(t.avaria.text);
         var solved = hasSolution(t);
         var h = '<div class="avaria-box' + (solved ? " solved" : "") + '"><strong>Avaria:</strong> ' + escapeHtml(parts.join(" — ") || "registrada com foto");
-        if (solved) h += "<br><strong>Solução (minuta):</strong> " + escapeHtml(t.avaria.solution);
+        if (solved) h += "<br><strong>Solução (minuta):</strong> " + escapeHtml(getSolution(t));
         else h += "<br><strong>Solução:</strong> aguardando — descreva a minuta da solução para baixar o alarme.";
         h += "</div>";
         return h;
       }
-      function solBadge(t) {
-        if (!t.avaria) return "";
-        return hasSolution(t)
-          ? ' <span class="badge ok">Solucionado</span>'
-          : ' <span class="badge bad">Aguardando solução</span>';
+      function solBadge(t, isExtra) {
+        if (hasSolution(t)) return ' <span class="badge ok">Solucionado</span>';
+        var problem = isExtra || !!t.avaria || t.found < t.expected;
+        return problem ? ' <span class="badge bad">Aguardando solução</span>' : "";
+      }
+      function solutionBoxHtml(t) {
+        if (!hasSolution(t) || t.avaria) return "";
+        return '<div class="avaria-box solved"><strong>Solução (observação):</strong> ' + escapeHtml(getSolution(t)) + "</div>";
       }
       function itemCard(it, st) {
         var div = document.createElement("div");
@@ -1136,11 +1628,15 @@
         div.appendChild(top);
         var meta = document.createElement("div"); meta.className = "item-meta";
         meta.innerHTML = '<span class="count">' + it.found + " / " + it.expected + " bipada(s)</span>";
-        meta.innerHTML += solBadge(it);
+        meta.innerHTML += solBadge(it, false);
         var btn = document.createElement("button");
         btn.className = "small"; btn.textContent = it.avaria ? "Editar avaria" : "Registrar avaria";
         btn.addEventListener("click", function () { openAvaria("item", it.code); });
         meta.appendChild(btn);
+        var btnSol = document.createElement("button");
+        btnSol.className = "small"; btnSol.textContent = hasSolution(it) ? "Editar solução" : "Preencher solução";
+        btnSol.addEventListener("click", function () { openAvaria("item", it.code); setTimeout(function () { $("avSolution").focus(); }, 60); });
+        meta.appendChild(btnSol);
         if (it.found < it.expected) {
           var b2 = document.createElement("button");
           b2.className = "small ghost"; b2.textContent = "Bipar +1 sem câmera";
@@ -1164,6 +1660,11 @@
             mp.className = "item-desc"; mp.style.marginTop = "6px"; mp.textContent = mt;
             div.appendChild(mp);
           }
+        }
+        if (!it.avaria && hasSolution(it)) {
+          var sbox = document.createElement("div");
+          sbox.innerHTML = solutionBoxHtml(it);
+          if (sbox.firstChild) div.appendChild(sbox.firstChild);
         }
         if (it.avaria) {
           var box = document.createElement("div");
@@ -1192,12 +1693,21 @@
         div.appendChild(top);
         var meta = document.createElement("div"); meta.className = "item-meta";
         meta.innerHTML = '<span class="count">' + ex.count + "x bipada</span>";
-        meta.innerHTML += solBadge(ex);
+        meta.innerHTML += solBadge(ex, true);
         var btn = document.createElement("button");
         btn.className = "small"; btn.textContent = ex.avaria ? "Editar avaria" : "Registrar avaria";
         btn.addEventListener("click", function () { openAvaria("extra", ex.code); });
         meta.appendChild(btn);
+        var btnSol = document.createElement("button");
+        btnSol.className = "small"; btnSol.textContent = hasSolution(ex) ? "Editar solução" : "Preencher solução";
+        btnSol.addEventListener("click", function () { openAvaria("extra", ex.code); setTimeout(function () { $("avSolution").focus(); }, 60); });
+        meta.appendChild(btnSol);
         div.appendChild(meta);
+        if (!ex.avaria && hasSolution(ex)) {
+          var sbox = document.createElement("div");
+          sbox.innerHTML = solutionBoxHtml(ex);
+          if (sbox.firstChild) div.appendChild(sbox.firstChild);
+        }
         if (ex.avaria) {
           var box = document.createElement("div");
           box.innerHTML = avariaHtml(ex, "extra");
@@ -1284,9 +1794,10 @@
         if (list && list.length) return list.map(function (v) { return v + "/" + it.vols.total; }).join(", ");
         return "Não identificado (faltam " + (it.expected - it.found) + ")";
       }
-      function solStatus(t) {
-        if (!t.avaria) return "Sem avaria";
-        return hasSolution(t) ? "Solucionado" : "Aguardando solução";
+      function solStatus(t, isExtra) {
+        if (hasSolution(t)) return "Solucionado";
+        if (isExtra || t.avaria || t.found < t.expected) return "Aguardando solução";
+        return "Sem problema";
       }
       $("btnCsvAll").addEventListener("click", function () {
         if (!state.loaded) { showFeedback("warn", "Nada para exportar", "Carregue um relatório primeiro."); return; }
@@ -1297,13 +1808,13 @@
           rows.push([it.code, it.desc, it.expected, it.found, Math.max(0, it.expected - it.found), volsMissingCsv(it),
             st === "found" ? "Bipado" : st === "partial" ? "Parcial" : "Faltando",
             it.avaria ? "Sim" : "Não", avariaText(it), it.avaria && it.avaria.photo ? "Sim (foto salva na tela do inventário)" : "Não",
-            it.avaria ? (it.avaria.solution || "") : "", solStatus(it)]);
+            getSolution(it), solStatus(it, false)]);
         });
         state.extraOrder.forEach(function (code) {
           var ex = state.extras.get(code);
           rows.push([ex.code, "Não consta no relatório", 0, ex.count, 0, "", "Não consta",
             ex.avaria ? "Sim" : "Não", avariaText(ex), ex.avaria && ex.avaria.photo ? "Sim (foto salva na tela do inventário)" : "Não",
-            ex.avaria ? (ex.avaria.solution || "") : "", solStatus(ex)]);
+            getSolution(ex), solStatus(ex, true)]);
         });
         downloadCsv("inventario-de-pendencia.csv", rows);
       });
@@ -1334,6 +1845,8 @@
         }, 4000);
       }
       function resetAll() {
+        clearSavedState();
+        stopSpeaking();
         state.loaded = false; state.fileName = ""; state.rawRows = []; state.headers = [];
         state.items.clear(); state.order = []; state.extras.clear(); state.extraOrder = [];
         $("mapArea").classList.add("hidden");
@@ -1346,7 +1859,18 @@
         armTwoStep($("btnReset"), "Recomeçar inventário", resetAll);
       });
 
+      renderPrefs();
+      var restoredOnOpen = restoreState();
       renderAll();
+      if (restoredOnOpen) {
+        var noSolOpen = countNoSolution();
+        showFeedback(noSolOpen > 0 ? "warn" : "ok", "Inventário restaurado do aparelho",
+          noSolOpen > 0 ? alarmText(noSolOpen)
+            : "Continue de onde parou: bipagens, avarias e soluções estavam salvas neste aparelho.");
+        announceOnOpen(noSolOpen > 0
+          ? "Atenção. Você tem " + noSolOpen + " pendência(s) aguardando solução. Preencha a observação de solução para o alarme parar."
+          : "Inventário restaurado. Continue de onde parou.");
+      }
     </script>
   </body>
 </html>
